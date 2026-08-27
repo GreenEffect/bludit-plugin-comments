@@ -196,12 +196,22 @@ class pluginComments extends Plugin {
         return $this->getIntSetting($key, $default ? 1 : 0) === 1;
     }
 
+    /**
+     * Sauvegarde des reglages (appelee par Bludit depuis configure-plugin).
+     *
+     * Bludit n'appelle post() qu'apres checkRole(['admin']) et la validation
+     * de son tokenCSRF : c'est le seul point d'entree sur pour ecrire les
+     * reglages runtime (init() s'execute avant ces controles).
+     */
+    public function post()
+    {
+        $result = parent::post();
+        $this->syncRuntimeSettingsFromAdminPost();
+        return $result;
+    }
+
     private function syncRuntimeSettingsFromAdminPost(): void
     {
-        if (!$this->adminIsLogged()) {
-            return;
-        }
-
         $settingsKeys = ['requireApproval', 'commentsPerPage', 'minCommentLength', 'maxCommentLength', 'rateLimitSeconds', 'commentOrder', 'altchaAlgorithm'];
         $hasSettingsPost = false;
         foreach ($settingsKeys as $k) {
@@ -286,9 +296,6 @@ class pluginComments extends Plugin {
             $this->outputAltchaChallenge();
             exit;
         }
-
-        // Garantit l'usage des reglages back-office au runtime front.
-        $this->syncRuntimeSettingsFromAdminPost();
 
         // ── Soumission commentaire (front) ─────────
         if (!empty($_POST['bl_comment_submit'])) {
