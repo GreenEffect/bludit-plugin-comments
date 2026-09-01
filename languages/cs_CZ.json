@@ -93,6 +93,7 @@
         "notification_author_fallback": "Anonym",
         "flash_altcha_invalid": "Neplatné ověření proti spamu. Zkuste to prosím znovu.",
         "flash_csrf_error": "Bezpečnostní chyba. Obnovte prosím stránku a zkuste to znovu.",
+        "flash_forbidden": "Pro tuto akci nemáte dostatečná oprávnění.",
         "flash_comments_disabled": "Komentáře nejsou na této stránce povoleny.",
         "flash_rate_limited": "Odesíláte komentáře příliš často. Počkejte prosím {minutes} minut.",
         "flash_author_content_required": "Přezdívka a komentář jsou povinné.",

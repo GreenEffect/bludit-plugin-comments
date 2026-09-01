@@ -95,6 +95,7 @@
         "notification_author_fallback": "Anonyme",
         "flash_altcha_invalid": "Vérification anti-spam invalide. Merci de réessayer.",
         "flash_csrf_error": "Erreur de sécurité. Veuillez recharger la page et réessayer.",
+        "flash_forbidden": "Vous n'avez pas les droits suffisants pour cette action.",
         "flash_comments_disabled": "Les commentaires ne sont pas activés sur cette page.",
         "flash_rate_limited": "Vous commentez trop souvent. Merci de patienter {minutes} minute(s).",
         "flash_author_content_required": "Le pseudo et le contenu sont requis.",

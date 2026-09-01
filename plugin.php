@@ -303,7 +303,11 @@ class pluginComments extends Plugin {
         }
 
         // ── Actions admin ──────────────────────────
-        if (!empty($_POST['bl_comment_action']) && $this->adminIsLogged()) {
+        // Moderation, purge et test SMTP : reserves au role admin.
+        if (!empty($_POST['bl_comment_action']) && $this->isUserLogged()) {
+            if (!$this->canManageComments()) {
+                $this->rejectAdminForbiddenRequest();
+            }
             if (!$this->validateCsrf((string) ($_POST['csrf_token'] ?? ''))) {
                 $this->rejectAdminCsrfRequest();
             }
@@ -311,7 +315,11 @@ class pluginComments extends Plugin {
         }
 
         // ── Toggle commentaires (AJAX éditeur) ─────
-        if (!empty($_POST['bl_toggle_comments']) && $this->adminIsLogged()) {
+        // Activation par page : roles admin et editor (gestion de toutes les pages).
+        if (!empty($_POST['bl_toggle_comments']) && $this->isUserLogged()) {
+            if (!$this->canTogglePageComments()) {
+                $this->rejectAdminForbiddenRequest();
+            }
             if (!$this->validateCsrf((string) ($_POST['csrf_token'] ?? ''))) {
                 $this->rejectAdminCsrfRequest();
             }
@@ -506,6 +514,22 @@ class pluginComments extends Plugin {
         }
 
         header('Location: ' . HTML_PATH_ADMIN_ROOT . 'configure-plugin/pluginComments#tab-settings');
+        exit;
+    }
+
+    private function rejectAdminForbiddenRequest(): void
+    {
+        http_response_code(403);
+        if (!empty($_SERVER['HTTP_X_REQUESTED_WITH'])) {
+            header('Content-Type: application/json; charset=UTF-8');
+            echo json_encode([
+                'ok' => false,
+                'message' => $this->t('flash_forbidden'),
+            ]);
+            exit;
+        }
+
+        header('Location: ' . HTML_PATH_ADMIN_ROOT . 'dashboard');
         exit;
     }
 
@@ -1508,10 +1532,35 @@ class pluginComments extends Plugin {
     //  HELPER — ADMIN CONNECTÉ
     // ──────────────────────────────────────────────
 
-    private function adminIsLogged(): bool
+    private function isUserLogged(): bool
     {
         global $login;
-        return isset($login) && method_exists($login, 'isLogged') && $login->isLogged();
+        return isset($login) && is_object($login) && method_exists($login, 'isLogged') && $login->isLogged();
+    }
+
+    /**
+     * Verifie que l'utilisateur connecte possede l'un des roles Bludit indiques
+     * (admin, editor, author).
+     */
+    private function userHasRole(array $roles): bool
+    {
+        global $login;
+        if (!$this->isUserLogged() || !method_exists($login, 'role')) {
+            return false;
+        }
+        return in_array((string) $login->role(), $roles, true);
+    }
+
+    // Moderation, reglages, test SMTP : meme niveau que configure-plugin (admin).
+    private function canManageComments(): bool
+    {
+        return $this->userHasRole(['admin']);
+    }
+
+    // Activation des commentaires par page depuis l'editeur.
+    private function canTogglePageComments(): bool
+    {
+        return $this->userHasRole(['admin', 'editor']);
     }
 
     // ──────────────────────────────────────────────
@@ -1687,6 +1736,10 @@ class pluginComments extends Plugin {
 
     public function adminBodyBegin(): string
     {
+        if (!$this->canTogglePageComments()) {
+            return '';
+        }
+
         $uri = $_SERVER['REQUEST_URI'] ?? '';
 
         // Détecter l'éditeur de page
@@ -1707,6 +1760,11 @@ class pluginComments extends Plugin {
 
     public function adminSidebar(): string
     {
+        // Le lien mene a configure-plugin, reserve au role admin.
+        if (!$this->canManageComments()) {
+            return '';
+        }
+
         $url = HTML_PATH_ADMIN_ROOT . 'configure-plugin/pluginComments';
         $totalPending = 0;
         foreach ($this->getPagesWithComments() as $pageComments) {

@@ -95,6 +95,7 @@
         "notification_author_fallback": "Anonymous",
         "flash_altcha_invalid": "Invalid anti-spam verification. Please try again.",
         "flash_csrf_error": "Security error. Please reload the page and try again.",
+        "flash_forbidden": "You do not have sufficient permissions for this action.",
         "flash_comments_disabled": "Comments are not enabled on this page.",
         "flash_rate_limited": "You are posting too often. Please wait {minutes} minute(s).",
         "flash_author_content_required": "Nickname and content are required.",
