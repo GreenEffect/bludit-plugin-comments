@@ -11,6 +11,9 @@
  */
 
 class pluginComments extends Plugin {
+    // Duree de validite d'un challenge ALTCHA (secondes).
+    private const ALTCHA_CHALLENGE_TTL = 1200;
+
     private $frontCommentsRendered = false;
     private $cachedTranslations = null;
 
@@ -783,7 +786,9 @@ class pluginComments extends Plugin {
         $phpAlgo   = $this->altchaHashAlgo($algorithm);
         $maxNumber = 100000;
         $number    = random_int(1, $maxNumber);
-        $salt      = bin2hex(random_bytes(12));
+        // Le parametre expires fait partie du sel : il est donc couvert par le
+        // challenge et la signature HMAC, et ne peut pas etre modifie.
+        $salt      = bin2hex(random_bytes(12)) . '?expires=' . (time() + self::ALTCHA_CHALLENGE_TTL);
         $challenge = hash($phpAlgo, $salt . $number);
         $signature = hash_hmac($phpAlgo, $challenge, $secret);
 
@@ -828,13 +833,92 @@ class pluginComments extends Plugin {
             return false;
         }
 
+        $expires = $this->altchaSaltExpiry($salt);
+        if ($expires === null || $expires < time()) {
+            return false;
+        }
+
         $phpAlgo             = $this->altchaHashAlgo($algorithm);
         $secret              = $this->getAltchaSecret();
         $expectedChallenge   = hash($phpAlgo, $salt . $number);
         $expectedSignature   = hash_hmac($phpAlgo, $challenge, $secret);
 
-        return hash_equals($expectedChallenge, $challenge)
-            && hash_equals($expectedSignature, $signature);
+        if (
+            !hash_equals($expectedChallenge, $challenge)
+            || !hash_equals($expectedSignature, $signature)
+        ) {
+            return false;
+        }
+
+        // Usage unique : une solution deja acceptee est refusee.
+        return $this->consumeAltchaChallenge($signature, $expires);
+    }
+
+    /**
+     * Extrait le timestamp "expires" du sel (format ALTCHA : "<sel>?expires=<ts>").
+     * Retourne null si absent ou invalide.
+     */
+    private function altchaSaltExpiry(string $salt): ?int
+    {
+        $pos = strpos($salt, '?');
+        if ($pos === false) {
+            return null;
+        }
+
+        $params = [];
+        parse_str(substr($salt, $pos + 1), $params);
+        $expires = $params['expires'] ?? null;
+        if (!is_string($expires) || !ctype_digit($expires)) {
+            return null;
+        }
+
+        return (int) $expires;
+    }
+
+    /**
+     * Enregistre un challenge comme utilise (verrou exclusif sur le fichier).
+     * Retourne false si le challenge a deja ete consomme.
+     */
+    private function consumeAltchaChallenge(string $signature, int $expires): bool
+    {
+        $file = $this->commentsBasePath() . 'altcha-used.json';
+        $handle = @fopen($file, 'c+');
+        if ($handle === false) {
+            // Sans stockage, impossible de garantir l'usage unique : on refuse.
+            return false;
+        }
+
+        $accepted = false;
+        if (flock($handle, LOCK_EX)) {
+            $raw  = stream_get_contents($handle);
+            $used = json_decode(is_string($raw) ? $raw : '', true);
+            if (!is_array($used)) {
+                $used = [];
+            }
+
+            // Purge des challenges expires (ils seraient refuses de toute facon).
+            $now = time();
+            foreach ($used as $key => $exp) {
+                if ((int) $exp < $now) {
+                    unset($used[$key]);
+                }
+            }
+
+            $key = hash('sha256', $signature);
+            if (!isset($used[$key])) {
+                $used[$key] = $expires;
+                $accepted = true;
+            }
+
+            ftruncate($handle, 0);
+            rewind($handle);
+            fwrite($handle, (string) json_encode($used));
+            fflush($handle);
+            flock($handle, LOCK_UN);
+        }
+        fclose($handle);
+
+        return $accepted;
     }
 
     private function decodeBase64Url(string $payload): string
