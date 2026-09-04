@@ -146,22 +146,87 @@ class pluginComments extends Plugin {
         return $this->commentsBasePath() . 'runtime-settings.json';
     }
 
-    private function loadRuntimeSettings(): array
+    // ──────────────────────────────────────────────
+    //  FICHIERS : VERROUS ET ÉCRITURES ATOMIQUES
+    // ──────────────────────────────────────────────
+
+    /**
+     * Execute $callback sous verrou exclusif (flock sur un fichier .lock dedie).
+     * Serialise les cycles lecture-modification-ecriture concurrents.
+     * Si le verrou ne peut pas etre obtenu, le callback s'execute quand meme
+     * (comportement identique a l'absence de verrou plutot qu'un echec).
+     */
+    private function withLock(string $lockFile, callable $callback)
     {
-        $file = $this->runtimeSettingsFile();
+        $handle = @fopen($lockFile, 'c');
+        $locked = $handle !== false && flock($handle, LOCK_EX);
+
+        try {
+            return $callback();
+        } finally {
+            if ($locked) {
+                flock($handle, LOCK_UN);
+            }
+            if ($handle !== false) {
+                fclose($handle);
+            }
+        }
+    }
+
+    /**
+     * Ecrit un fichier de facon atomique (fichier temporaire + rename) :
+     * un lecteur concurrent voit l'ancienne ou la nouvelle version, jamais
+     * un contenu tronque.
+     */
+    private function writeFileAtomic(string $file, string $content): bool
+    {
+        $tmp = $file . '.' . bin2hex(random_bytes(6)) . '.tmp';
+        if (@file_put_contents($tmp, $content) === false) {
+            @unlink($tmp);
+            return false;
+        }
+        if (!@rename($tmp, $file)) {
+            @unlink($tmp);
+            return false;
+        }
+        return true;
+    }
+
+    private function readJsonFile(string $file): array
+    {
         if (!file_exists($file)) {
             return [];
         }
-        $data = json_decode((string) file_get_contents($file), true);
+        $data = json_decode((string) @file_get_contents($file), true);
         return is_array($data) ? $data : [];
     }
 
-    private function saveRuntimeSettings(array $settings): void
+    private function writeJsonFile(string $file, array $data, int $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE): bool
     {
-        file_put_contents(
-            $this->runtimeSettingsFile(),
-            json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
-        );
+        $json = json_encode($data, $flags);
+        if (!is_string($json)) {
+            return false;
+        }
+        return $this->writeFileAtomic($file, $json);
+    }
+
+    /**
+     * Lecture-modification-ecriture d'un fichier JSON sous verrou exclusif.
+     * $mutator recoit les donnees par reference ; sa valeur de retour est renvoyee.
+     */
+    private function updateJsonFile(string $file, callable $mutator, int $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
+    {
+        return $this->withLock($file . '.lock', function () use ($file, $mutator, $flags) {
+            $data = $this->readJsonFile($file);
+            $result = $mutator($data);
+            $this->writeJsonFile($file, $data, $flags);
+            return $result;
+        });
+    }
+
+    private function loadRuntimeSettings(): array
+    {
+        return $this->readJsonFile($this->runtimeSettingsFile());
     }
 
     private function getIntSetting(string $key, int $default): int
@@ -228,29 +293,34 @@ class pluginComments extends Plugin {
             return;
         }
 
-        $current = $this->loadRuntimeSettings();
-        $oldRate = isset($current['rateLimitSeconds']) ? (int) $current['rateLimitSeconds'] : null;
+        $rateChanged = $this->updateJsonFile($this->runtimeSettingsFile(), function (array &$current) {
+            $oldRate = isset($current['rateLimitSeconds']) ? (int) $current['rateLimitSeconds'] : null;
 
-        // Checkbox non soumis => valeur false explicite
-        $current['requireApproval']  = !empty($_POST['requireApproval']) ? 1 : 0;
-        $current['commentsPerPage']  = max(1, (int) ($_POST['commentsPerPage'] ?? 10));
-        $current['minCommentLength'] = max(1, (int) ($_POST['minCommentLength'] ?? 10));
-        $current['maxCommentLength'] = max(1, (int) ($_POST['maxCommentLength'] ?? 1000));
-        $current['rateLimitSeconds'] = max(0, (int) ($_POST['rateLimitSeconds'] ?? 300));
-        $rawOrder = isset($_POST['commentOrder']) ? (string) $_POST['commentOrder'] : 'desc';
-        $current['commentOrder'] = in_array($rawOrder, ['asc', 'desc'], true) ? $rawOrder : 'desc';
-        $rawAlgo = isset($_POST['altchaAlgorithm']) ? strtoupper((string) $_POST['altchaAlgorithm']) : 'SHA-256';
-        $current['altchaAlgorithm'] = in_array($rawAlgo, ['SHA-256', 'SHA-384', 'SHA-512'], true) ? $rawAlgo : 'SHA-256';
+            // Checkbox non soumis => valeur false explicite
+            $current['requireApproval']  = !empty($_POST['requireApproval']) ? 1 : 0;
+            $current['commentsPerPage']  = max(1, (int) ($_POST['commentsPerPage'] ?? 10));
+            $current['minCommentLength'] = max(1, (int) ($_POST['minCommentLength'] ?? 10));
+            $current['maxCommentLength'] = max(1, (int) ($_POST['maxCommentLength'] ?? 1000));
+            $current['rateLimitSeconds'] = max(0, (int) ($_POST['rateLimitSeconds'] ?? 300));
+            $rawOrder = isset($_POST['commentOrder']) ? (string) $_POST['commentOrder'] : 'desc';
+            $current['commentOrder'] = in_array($rawOrder, ['asc', 'desc'], true) ? $rawOrder : 'desc';
+            $rawAlgo = isset($_POST['altchaAlgorithm']) ? strtoupper((string) $_POST['altchaAlgorithm']) : 'SHA-256';
+            $current['altchaAlgorithm'] = in_array($rawAlgo, ['SHA-256', 'SHA-384', 'SHA-512'], true) ? $rawAlgo : 'SHA-256';
 
-        $this->saveRuntimeSettings($current);
+            return $oldRate !== null && $oldRate !== (int) $current['rateLimitSeconds'];
+        });
 
         // Purger les quotas existants si le delai change.
-        if ($oldRate !== null && $oldRate !== (int) $current['rateLimitSeconds']) {
-            $rateFile = $this->commentsBasePath() . 'rate_limits.json';
-            if (file_exists($rateFile)) {
-                @unlink($rateFile);
-            }
+        if ($rateChanged) {
+            $this->updateJsonFile($this->rateLimitsFile(), function (array &$data) {
+                $data = [];
+            }, 0);
         }
+    }
+
+    private function rateLimitsFile(): string
+    {
+        return $this->commentsBasePath() . 'rate_limits.json';
     }
 
     // ──────────────────────────────────────────────
@@ -285,10 +355,7 @@ class pluginComments extends Plugin {
         ];
 
         // Créer le répertoire de données
-        $base = $this->commentsBasePath();
-        if (!file_exists($base)) {
-            mkdir($base, 0755, true);
-        }
+        $this->ensureDir($this->commentsBasePath());
 
         // Migration de la clé HMAC Altcha depuis le fichier legacy vers dbFields.
         // S'exécute une seule fois, dès le premier chargement, sans dépendre du widget JS.
@@ -386,7 +453,7 @@ class pluginComments extends Plugin {
             return;
         }
 
-        @file_put_contents($dbFile, $prefix . $json);
+        $this->writeFileAtomic($dbFile, $prefix . $json);
     }
 
     private function persistPluginDbField(string $key, string $value): void
@@ -395,9 +462,11 @@ class pluginComments extends Plugin {
             $this->setValue($key, $value);
         }
 
-        $db = $this->loadPluginDbFromDisk();
-        $db[$key] = $value;
-        $this->savePluginDbToDisk($db);
+        $this->withLock($this->commentsBasePath() . 'plugin-db.lock', function () use ($key, $value) {
+            $db = $this->loadPluginDbFromDisk();
+            $db[$key] = $value;
+            $this->savePluginDbToDisk($db);
+        });
     }
 
     private function pageDir(string $key): string
@@ -407,9 +476,15 @@ class pluginComments extends Plugin {
 
     private function ensurePageDir(string $key): string
     {
-        $dir = $this->pageDir($key);
-        if (!file_exists($dir)) {
-            mkdir($dir, 0755, true);
+        return $this->ensureDir($this->pageDir($key));
+    }
+
+    // Creation tolerante aux requetes concurrentes (le dossier peut
+    // apparaitre entre la verification et le mkdir).
+    private function ensureDir(string $dir): string
+    {
+        if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
+            error_log('bl-plugin-comments: unable to create directory ' . $dir);
         }
         return $dir;
     }
@@ -425,22 +500,23 @@ class pluginComments extends Plugin {
 
     public function loadComments(string $pageKey, string $status = 'approved'): array
     {
-        $file = $this->pageDir($pageKey) . $status . '.json';
-        if (!file_exists($file)) {
-            return [];
-        }
-        $data = json_decode(file_get_contents($file), true);
-        return is_array($data) ? $data : [];
+        return $this->readJsonFile($this->pageDir($pageKey) . $status . '.json');
     }
 
     private function saveComments(string $pageKey, array $comments, string $status): void
     {
         $this->ensurePageDir($pageKey);
-        $file = $this->pageDir($pageKey) . $status . '.json';
-        file_put_contents(
-            $file,
-            json_encode(array_values($comments), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
-        );
+        $this->writeJsonFile($this->pageDir($pageKey) . $status . '.json', array_values($comments));
+    }
+
+    /**
+     * Execute $callback sous verrou exclusif sur les commentaires d'une page
+     * (pending.json et approved.json, modifies ensemble lors d'une approbation).
+     */
+    private function withPageLock(string $pageKey, callable $callback)
+    {
+        $dir = $this->ensurePageDir($pageKey);
+        return $this->withLock($dir . '.lock', $callback);
     }
 
     // ──────────────────────────────────────────────
@@ -454,19 +530,7 @@ class pluginComments extends Plugin {
 
     private function loadPageSettings(): array
     {
-        $file = $this->pageSettingsFile();
-        if (!file_exists($file)) {
-            return [];
-        }
-        return json_decode(file_get_contents($file), true) ?: [];
-    }
-
-    private function savePageSettings(array $settings): void
-    {
-        file_put_contents(
-            $this->pageSettingsFile(),
-            json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
-        );
+        return $this->readJsonFile($this->pageSettingsFile());
     }
 
     public function isCommentsEnabled(string $pageKey): bool
@@ -479,9 +543,9 @@ class pluginComments extends Plugin {
     private function setPageCommentsEnabled(string $pageKey, bool $enabled): void
     {
         $pageKey = $this->cleanKey($pageKey);
-        $s = $this->loadPageSettings();
-        $s[$pageKey]['enabled'] = $enabled;
-        $this->savePageSettings($s);
+        $this->updateJsonFile($this->pageSettingsFile(), function (array &$s) use ($pageKey, $enabled) {
+            $s[$pageKey]['enabled'] = $enabled;
+        });
     }
 
     // ──────────────────────────────────────────────
@@ -573,26 +637,26 @@ class pluginComments extends Plugin {
             return false;
         }
 
-        $file  = $this->commentsBasePath() . 'rate_limits.json';
-        $data  = file_exists($file) ? (json_decode(file_get_contents($file), true) ?: []) : [];
-        $now   = time();
-        $key   = md5($ip);
+        $now = time();
+        $key = md5($ip);
 
-        // Purge entries expirées
-        foreach ($data as $k => $ts) {
-            if ($now - $ts > $limit) {
-                unset($data[$k]);
+        // Sous verrou : deux requetes simultanees de la meme IP ne peuvent pas
+        // passer toutes les deux.
+        return $this->updateJsonFile($this->rateLimitsFile(), function (array &$data) use ($now, $key, $limit) {
+            // Purge entries expirées
+            foreach ($data as $k => $ts) {
+                if ($now - (int) $ts > $limit) {
+                    unset($data[$k]);
+                }
             }
-        }
 
-        if (isset($data[$key])) {
-            file_put_contents($file, json_encode($data));
-            return true;
-        }
+            if (isset($data[$key])) {
+                return true;
+            }
 
-        $data[$key] = $now;
-        file_put_contents($file, json_encode($data));
-        return false;
+            $data[$key] = $now;
+            return false;
+        }, 0);
     }
 
     // ──────────────────────────────────────────────
@@ -701,9 +765,12 @@ class pluginComments extends Plugin {
             'ip_hash'   => md5($ip),
         ];
 
-        $list   = $this->loadComments($pageKey, $status);
-        $list[] = $comment;
-        $this->saveComments($pageKey, $list, $status);
+        // Sous verrou : deux soumissions simultanees ne s'ecrasent pas.
+        $this->withPageLock($pageKey, function () use ($pageKey, $status, $comment) {
+            $list   = $this->loadComments($pageKey, $status);
+            $list[] = $comment;
+            $this->saveComments($pageKey, $list, $status);
+        });
 
         $msg = $requireApproval
             ? $this->t('flash_comment_pending')
@@ -980,10 +1047,7 @@ class pluginComments extends Plugin {
         }
 
         $version = trim($remote);
-        @file_put_contents(
-            $cacheFile,
-            json_encode(['version' => $version, 'checked_at' => time()])
-        );
+        $this->writeJsonFile($cacheFile, ['version' => $version, 'checked_at' => time()], 0);
 
         return $version;
     }
@@ -1550,48 +1614,55 @@ class pluginComments extends Plugin {
 
         switch ($action) {
             case 'approve':
-                $pending  = $this->loadComments($pageKey, 'pending');
-                $approved = $this->loadComments($pageKey, 'approved');
-                $approvedBefore = $approved;
-                $publishedComment = null;
-                foreach ($pending as $i => $c) {
-                    if ($c['id'] === $commentId) {
-                        $publishedComment = $c;
-                        $approved[] = $c;
-                        unset($pending[$i]);
-                        break;
+                // Deplacement pending -> approved sous verrou ; l'envoi des
+                // notifications (lent) se fait apres liberation du verrou.
+                [$publishedComment, $approvedBefore] = $this->withPageLock($pageKey, function () use ($pageKey, $commentId) {
+                    $pending  = $this->loadComments($pageKey, 'pending');
+                    $approved = $this->loadComments($pageKey, 'approved');
+                    $approvedBefore = $approved;
+                    $publishedComment = null;
+                    foreach ($pending as $i => $c) {
+                        if ($c['id'] === $commentId) {
+                            $publishedComment = $c;
+                            $approved[] = $c;
+                            unset($pending[$i]);
+                            break;
+                        }
                     }
-                }
-                $this->saveComments($pageKey, $pending, 'pending');
-                $this->saveComments($pageKey, $approved, 'approved');
+                    if (is_array($publishedComment)) {
+                        $this->saveComments($pageKey, $pending, 'pending');
+                        $this->saveComments($pageKey, $approved, 'approved');
+                    }
+                    return [$publishedComment, $approvedBefore];
+                });
                 if (is_array($publishedComment)) {
                     $this->notifyPreviousCommenters($pageKey, $publishedComment, $approvedBefore);
                 }
                 break;
 
             case 'delete_pending':
-                $pending = array_filter(
-                    $this->loadComments($pageKey, 'pending'),
-                    fn($c) => $c['id'] !== $commentId
-                );
-                $this->saveComments($pageKey, $pending, 'pending');
-                break;
-
             case 'delete_approved':
-                $approved = array_filter(
-                    $this->loadComments($pageKey, 'approved'),
-                    fn($c) => $c['id'] !== $commentId
-                );
-                $this->saveComments($pageKey, $approved, 'approved');
+                $status = $action === 'delete_pending' ? 'pending' : 'approved';
+                $this->withPageLock($pageKey, function () use ($pageKey, $commentId, $status) {
+                    $list = array_filter(
+                        $this->loadComments($pageKey, $status),
+                        fn($c) => $c['id'] !== $commentId
+                    );
+                    $this->saveComments($pageKey, $list, $status);
+                });
                 break;
 
             case 'clear_pending':
-                $this->saveComments($pageKey, [], 'pending');
+                $this->withPageLock($pageKey, function () use ($pageKey) {
+                    $this->saveComments($pageKey, [], 'pending');
+                });
                 break;
 
             case 'clear_all':
-                $this->saveComments($pageKey, [], 'pending');
-                $this->saveComments($pageKey, [], 'approved');
+                $this->withPageLock($pageKey, function () use ($pageKey) {
+                    $this->saveComments($pageKey, [], 'pending');
+                    $this->saveComments($pageKey, [], 'approved');
+                });
                 break;
 
             case 'test_smtp':
