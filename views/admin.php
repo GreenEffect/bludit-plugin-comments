@@ -263,6 +263,7 @@
 
             <div class="blc-setting">
                 <label class="blc-setting__label">
+                    <input type="hidden" name="requireApproval" value="0">
                     <input type="checkbox"
                            name="requireApproval"
                            value="1"

@@ -300,7 +300,8 @@ class pluginComments extends Plugin {
             $current['requireApproval']  = !empty($_POST['requireApproval']) ? 1 : 0;
             $current['commentsPerPage']  = max(1, (int) ($_POST['commentsPerPage'] ?? 10));
             $current['minCommentLength'] = max(1, (int) ($_POST['minCommentLength'] ?? 10));
-            $current['maxCommentLength'] = max(1, (int) ($_POST['maxCommentLength'] ?? 1000));
+            // Un maximum inferieur au minimum rendrait tout commentaire impossible.
+            $current['maxCommentLength'] = max($current['minCommentLength'], (int) ($_POST['maxCommentLength'] ?? 1000));
             $current['rateLimitSeconds'] = max(0, (int) ($_POST['rateLimitSeconds'] ?? 300));
             $rawOrder = isset($_POST['commentOrder']) ? (string) $_POST['commentOrder'] : 'desc';
             $current['commentOrder'] = in_array($rawOrder, ['asc', 'desc'], true) ? $rawOrder : 'desc';
@@ -1856,8 +1857,10 @@ class pluginComments extends Plugin {
         if (!in_array($commentOrder, ['asc', 'desc'], true)) {
             $commentOrder = 'desc';
         }
-        $maxLen           = (int)  $this->getValue('maxCommentLength');
-        $smtpEnabled      = (bool) $this->getValue('smtpEnabled');
+        $maxLen           = max(1, $this->getIntSetting('maxCommentLength', 1000));
+        // L'option "me notifier" n'est proposee que si l'envoi est reellement
+        // possible (memes criteres que l'envoi des notifications).
+        $smtpEnabled      = $this->canSendSmtpNotification($this->getSmtpSettingsFromConfig());
         $pluginUrl        = HTML_PATH_PLUGINS . $this->directoryName() . '/';
         $plugin           = $this;
 
@@ -1955,10 +1958,11 @@ class pluginComments extends Plugin {
         }
 
         // Récupération des valeurs de config
-        $requireApproval  = (bool) $this->getValue('requireApproval');
+        // Memes sources que le traitement front (runtime puis dbFields).
+        $requireApproval  = $this->getBoolSetting('requireApproval', true);
         $commentsPerPage  = max(1, $this->getIntSetting('commentsPerPage', 10));
-        $minCommentLength = (int)  $this->getValue('minCommentLength');
-        $maxCommentLength = (int)  $this->getValue('maxCommentLength');
+        $minCommentLength = max(1, $this->getIntSetting('minCommentLength', 10));
+        $maxCommentLength = max(1, $this->getIntSetting('maxCommentLength', 1000));
         $rateLimitSeconds = max(0, $this->getIntSetting('rateLimitSeconds', 300));
         $smtpEnabled      = (bool) $this->getValue('smtpEnabled');
         $smtpHost         = (string) $this->getValue('smtpHost');
