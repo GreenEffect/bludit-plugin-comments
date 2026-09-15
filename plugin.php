@@ -22,6 +22,18 @@ class pluginComments extends Plugin {
         return function_exists('mb_strlen') ? (int) mb_strlen($value) : strlen($value);
     }
 
+    private function safeSubstr(string $value, int $start, int $length): string
+    {
+        if (function_exists('mb_substr')) {
+            return mb_substr($value, $start, $length, 'UTF-8');
+        }
+        // Fallback sans mbstring : decoupe sur les caracteres UTF-8 complets.
+        if (preg_match_all('/./us', $value, $m)) {
+            return implode('', array_slice($m[0], $start, $length));
+        }
+        return substr($value, $start, $length);
+    }
+
     private function safeToLower(string $value): string
     {
         return function_exists('mb_strtolower') ? mb_strtolower($value, 'UTF-8') : strtolower($value);
@@ -1389,13 +1401,7 @@ class pluginComments extends Plugin {
         }
 
         $newCommentEmail = $this->normalizeEmail((string) ($newComment['email'] ?? ''));
-        $newCommentNotify = !empty($newComment['notify']);
         $recipients = [];
-
-        // Notifier aussi l'auteur du commentaire nouvellement publie s'il est abonne.
-        if ($newCommentNotify && $newCommentEmail !== '') {
-            $recipients[$newCommentEmail] = true;
-        }
 
         foreach ($approvedBefore as $existing) {
             $email = $this->normalizeEmail((string) ($existing['email'] ?? ''));
@@ -1408,6 +1414,12 @@ class pluginComments extends Plugin {
             $recipients[$email] = true;
         }
 
+        // L'auteur du nouveau commentaire n'est pas notifie de son propre message
+        // (y compris s'il etait deja abonne via un commentaire precedent).
+        if ($newCommentEmail !== '') {
+            unset($recipients[$newCommentEmail]);
+        }
+
         if (empty($recipients)) {
             return;
         }
@@ -1416,9 +1428,10 @@ class pluginComments extends Plugin {
         $pageTitle = isset($allPages[$pageKey]['title']) ? (string) $allPages[$pageKey]['title'] : (string) $pageKey;
         $author = trim((string) ($newComment['author'] ?? ''));
         $content = trim((string) ($newComment['content'] ?? ''));
-        $content = preg_replace('/\s+/u', ' ', $content);
+        // preg_replace renvoie null sur un UTF-8 invalide : on garde alors le texte brut.
+        $content = preg_replace('/\s+/u', ' ', $content) ?? $content;
         if ($this->safeLength($content) > 220) {
-            $content = rtrim(substr($content, 0, 217)) . '...';
+            $content = rtrim($this->safeSubstr($content, 0, 217)) . '...';
         }
 
         $subject = $this->t('notification_new_comment_subject', ['page' => $pageTitle]);
