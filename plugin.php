@@ -1203,6 +1203,12 @@ class pluginComments extends Plugin {
         return '=?UTF-8?B?' . base64_encode($clean) . '?=';
     }
 
+    /**
+     * Ouvre une session SMTP prete a l'emploi : connexion, EHLO, STARTTLS
+     * eventuel, authentification. Utilisee par l'envoi et par le test SMTP.
+     * En cas d'echec, $errorDetail contient la reponse du serveur (ou une
+     * description) et le socket est ferme.
+     */
     private function smtpConnect(array $smtp, &$socket, &$errorDetail): bool
     {
         $socket = null;
@@ -1214,7 +1220,7 @@ class pluginComments extends Plugin {
 
         $errno = 0;
         $errstr = '';
-        $socket = @stream_socket_client(
+        $stream = @stream_socket_client(
             $remoteHost . ':' . (int) $smtp['port'],
             $errno,
             $errstr,
@@ -1222,95 +1228,72 @@ class pluginComments extends Plugin {
             STREAM_CLIENT_CONNECT
         );
 
-        if ($socket === false) {
+        if ($stream === false) {
             $errorDetail = trim($errstr) !== '' ? $errstr : ('Error ' . $errno);
             return false;
         }
 
-        stream_set_timeout($socket, 10);
+        stream_set_timeout($stream, 10);
 
-        $greeting = $this->smtpReadResponse($socket);
-        if ($greeting['code'] !== 220) {
-            $errorDetail = $greeting['raw'] !== '' ? $greeting['raw'] : 'Invalid SMTP greeting';
-            if (is_resource($socket)) {
-                fclose($socket);
+        $fail = function (string $raw, string $fallback) use ($stream, &$errorDetail): bool {
+            $errorDetail = $raw !== '' ? $raw : $fallback;
+            if (is_resource($stream)) {
+                fclose($stream);
             }
             return false;
+        };
+
+        $greeting = $this->smtpReadResponse($stream);
+        if ($greeting['code'] !== 220) {
+            return $fail($greeting['raw'], 'Invalid SMTP greeting');
         }
 
-        $helo = $this->smtpSendCommand($socket, 'EHLO localhost', [250]);
+        $helo = $this->smtpSendCommand($stream, 'EHLO localhost', [250]);
         if (!$helo['ok']) {
-            $errorDetail = $helo['raw'] !== '' ? $helo['raw'] : 'EHLO failed';
-            if (is_resource($socket)) {
-                fclose($socket);
-            }
-            return false;
+            return $fail($helo['raw'], 'EHLO failed');
         }
 
         if ($smtp['encryption'] === 'tls') {
-            $startTls = $this->smtpSendCommand($socket, 'STARTTLS', [220]);
+            $startTls = $this->smtpSendCommand($stream, 'STARTTLS', [220]);
             if (!$startTls['ok']) {
-                $errorDetail = $startTls['raw'] !== '' ? $startTls['raw'] : 'STARTTLS failed';
-                if (is_resource($socket)) {
-                    fclose($socket);
-                }
-                return false;
+                return $fail($startTls['raw'], 'STARTTLS failed');
             }
 
             $crypto = @stream_socket_enable_crypto(
-                $socket,
+                $stream,
                 true,
                 defined('STREAM_CRYPTO_METHOD_TLS_CLIENT')
                     ? STREAM_CRYPTO_METHOD_TLS_CLIENT
                     : STREAM_CRYPTO_METHOD_SSLv23_CLIENT
             );
-
             if (!$crypto) {
-                $errorDetail = 'TLS negotiation failed';
-                if (is_resource($socket)) {
-                    fclose($socket);
-                }
-                return false;
+                return $fail('', 'TLS negotiation failed');
             }
 
-            $heloAfterTls = $this->smtpSendCommand($socket, 'EHLO localhost', [250]);
+            $heloAfterTls = $this->smtpSendCommand($stream, 'EHLO localhost', [250]);
             if (!$heloAfterTls['ok']) {
-                $errorDetail = $heloAfterTls['raw'] !== '' ? $heloAfterTls['raw'] : 'EHLO after TLS failed';
-                if (is_resource($socket)) {
-                    fclose($socket);
-                }
-                return false;
+                return $fail($heloAfterTls['raw'], 'EHLO after TLS failed');
             }
         }
 
         if (!empty($smtp['auth'])) {
-            $authCmd = $this->smtpSendCommand($socket, 'AUTH LOGIN', [334]);
+            $authCmd = $this->smtpSendCommand($stream, 'AUTH LOGIN', [334]);
             if (!$authCmd['ok']) {
-                if (is_resource($socket)) {
-                    fclose($socket);
-                }
-                return false;
+                return $fail($authCmd['raw'], 'AUTH LOGIN failed');
             }
 
-            $authUser = $this->smtpSendCommand($socket, base64_encode((string) $smtp['username']), [334]);
+            $authUser = $this->smtpSendCommand($stream, base64_encode((string) $smtp['username']), [334]);
             if (!$authUser['ok']) {
-                $errorDetail = $authUser['raw'] !== '' ? $authUser['raw'] : 'SMTP username rejected';
-                if (is_resource($socket)) {
-                    fclose($socket);
-                }
-                return false;
+                return $fail($authUser['raw'], 'SMTP username rejected');
             }
 
-            $authPass = $this->smtpSendCommand($socket, base64_encode((string) $smtp['password']), [235]);
+            $authPass = $this->smtpSendCommand($stream, base64_encode((string) $smtp['password']), [235]);
             if (!$authPass['ok']) {
-                $errorDetail = $authPass['raw'] !== '' ? $authPass['raw'] : 'SMTP password rejected';
-                if (is_resource($socket)) {
-                    fclose($socket);
-                }
-                return false;
+                return $fail($authPass['raw'], 'SMTP password rejected');
             }
         }
 
+        $socket = $stream;
         return true;
     }
 
@@ -1504,110 +1487,13 @@ class pluginComments extends Plugin {
             return ['ok' => false, 'message' => $this->t('smtp_test_missing_password')];
         }
 
-        $remoteHost = $smtp['encryption'] === 'ssl'
-            ? 'ssl://' . $smtp['host']
-            : $smtp['host'];
-
-        $errno = 0;
-        $errstr = '';
-        $socket = @stream_socket_client(
-            $remoteHost . ':' . (int) $smtp['port'],
-            $errno,
-            $errstr,
-            10,
-            STREAM_CLIENT_CONNECT
-        );
-
-        if ($socket === false) {
+        $socket = null;
+        $errorDetail = '';
+        if (!$this->smtpConnect($smtp, $socket, $errorDetail)) {
             return [
                 'ok' => false,
-                'message' => $this->t('smtp_test_connection_failed', ['detail' => trim($errstr) !== '' ? $errstr : ('Error ' . $errno)]),
+                'message' => $this->t('smtp_test_connection_failed', ['detail' => $errorDetail]),
             ];
-        }
-
-        stream_set_timeout($socket, 10);
-
-        $greeting = $this->smtpReadResponse($socket);
-        if ($greeting['code'] !== 220) {
-            fclose($socket);
-            return [
-                'ok' => false,
-                'message' => $this->t('smtp_test_connection_failed', ['detail' => $greeting['raw'] !== '' ? $greeting['raw'] : 'Invalid SMTP greeting']),
-            ];
-        }
-
-        $helo = $this->smtpSendCommand($socket, 'EHLO localhost', [250]);
-        if (!$helo['ok']) {
-            fclose($socket);
-            return [
-                'ok' => false,
-                'message' => $this->t('smtp_test_connection_failed', ['detail' => $helo['raw'] !== '' ? $helo['raw'] : 'EHLO failed']),
-            ];
-        }
-
-        if ($smtp['encryption'] === 'tls') {
-            $startTls = $this->smtpSendCommand($socket, 'STARTTLS', [220]);
-            if (!$startTls['ok']) {
-                fclose($socket);
-                return [
-                    'ok' => false,
-                    'message' => $this->t('smtp_test_connection_failed', ['detail' => $startTls['raw'] !== '' ? $startTls['raw'] : 'STARTTLS failed']),
-                ];
-            }
-
-            $crypto = @stream_socket_enable_crypto(
-                $socket,
-                true,
-                defined('STREAM_CRYPTO_METHOD_TLS_CLIENT')
-                    ? STREAM_CRYPTO_METHOD_TLS_CLIENT
-                    : STREAM_CRYPTO_METHOD_SSLv23_CLIENT
-            );
-
-            if (!$crypto) {
-                fclose($socket);
-                return [
-                    'ok' => false,
-                    'message' => $this->t('smtp_test_connection_failed', ['detail' => 'TLS negotiation failed']),
-                ];
-            }
-
-            $heloAfterTls = $this->smtpSendCommand($socket, 'EHLO localhost', [250]);
-            if (!$heloAfterTls['ok']) {
-                fclose($socket);
-                return [
-                    'ok' => false,
-                    'message' => $this->t('smtp_test_connection_failed', ['detail' => $heloAfterTls['raw'] !== '' ? $heloAfterTls['raw'] : 'EHLO after TLS failed']),
-                ];
-            }
-        }
-
-        if (!empty($smtp['auth'])) {
-            $authCmd = $this->smtpSendCommand($socket, 'AUTH LOGIN', [334]);
-            if (!$authCmd['ok']) {
-                fclose($socket);
-                return [
-                    'ok' => false,
-                    'message' => $this->t('smtp_test_connection_failed', ['detail' => $authCmd['raw'] !== '' ? $authCmd['raw'] : 'AUTH LOGIN failed']),
-                ];
-            }
-
-            $authUser = $this->smtpSendCommand($socket, base64_encode((string) $smtp['username']), [334]);
-            if (!$authUser['ok']) {
-                fclose($socket);
-                return [
-                    'ok' => false,
-                    'message' => $this->t('smtp_test_connection_failed', ['detail' => $authUser['raw'] !== '' ? $authUser['raw'] : 'SMTP username rejected']),
-                ];
-            }
-
-            $authPass = $this->smtpSendCommand($socket, base64_encode((string) $smtp['password']), [235]);
-            if (!$authPass['ok']) {
-                fclose($socket);
-                return [
-                    'ok' => false,
-                    'message' => $this->t('smtp_test_connection_failed', ['detail' => $authPass['raw'] !== '' ? $authPass['raw'] : 'SMTP password rejected']),
-                ];
-            }
         }
 
         $this->smtpSendCommand($socket, 'QUIT', [221, 250]);
