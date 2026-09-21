@@ -1126,14 +1126,15 @@ class pluginComments extends Plugin {
 
         $smtp = [
             'enabled'    => $smtpEnabled,
-            'host'       => trim((string) ($_POST['smtpHost'] ?? $this->getValue('smtpHost'))),
+            // $_POST est brut ; les valeurs stockees sont decodees (getValue(..., false)).
+            'host'       => trim((string) ($_POST['smtpHost'] ?? $this->getValue('smtpHost', false))),
             'port'       => max(1, (int) ($_POST['smtpPort'] ?? $this->getValue('smtpPort'))),
             'encryption' => (string) ($_POST['smtpEncryption'] ?? $this->getValue('smtpEncryption')),
             'auth'       => $smtpAuth,
-            'username'   => (string) ($_POST['smtpUsername'] ?? $this->getValue('smtpUsername')),
-            'password'   => (string) ($_POST['smtpPassword'] ?? $this->getValue('smtpPassword')),
-            'fromEmail'  => $this->normalizeEmail((string) ($_POST['smtpFromEmail'] ?? $this->getValue('smtpFromEmail'))),
-            'fromName'   => trim((string) ($_POST['smtpFromName'] ?? $this->getValue('smtpFromName'))),
+            'username'   => (string) ($_POST['smtpUsername'] ?? $this->getValue('smtpUsername', false)),
+            'password'   => (string) ($_POST['smtpPassword'] ?? $this->getValue('smtpPassword', false)),
+            'fromEmail'  => $this->normalizeEmail((string) ($_POST['smtpFromEmail'] ?? $this->getValue('smtpFromEmail', false))),
+            'fromName'   => trim((string) ($_POST['smtpFromName'] ?? $this->getValue('smtpFromName', false))),
         ];
 
         if (!in_array($smtp['encryption'], ['none', 'tls', 'ssl'], true)) {
@@ -1150,9 +1151,28 @@ class pluginComments extends Plugin {
      * Or processAdminAction() est appele depuis init() donc $this->db est encore vide.
      * On lit le fichier JSON directement pour contourner ce probleme.
      */
+    /**
+     * Bludit stocke les champs de configuration echappes en HTML
+     * (Plugin::post() applique Sanitize::html). Les valeurs texte doivent
+     * etre decodees avant usage brut (identifiants SMTP, en-tetes mail).
+     */
+    private function decodeStoredValue(string $value): string
+    {
+        if (class_exists('Sanitize') && method_exists('Sanitize', 'htmlDecode')) {
+            return (string) Sanitize::htmlDecode($value);
+        }
+        $flags = defined('ENT_HTML5') ? (ENT_COMPAT | ENT_HTML5) : ENT_COMPAT;
+        return htmlspecialchars_decode($value, $flags);
+    }
+
     private function getSmtpSettingsFromConfig(): array
     {
         $db = $this->loadPluginDbFromDisk();
+        foreach (['smtpHost', 'smtpUsername', 'smtpPassword', 'smtpFromEmail', 'smtpFromName'] as $field) {
+            if (isset($db[$field])) {
+                $db[$field] = $this->decodeStoredValue((string) $db[$field]);
+            }
+        }
 
         $smtpEncryption = isset($db['smtpEncryption']) ? (string) $db['smtpEncryption'] : 'tls';
         if (!in_array($smtpEncryption, ['none', 'tls', 'ssl'], true)) {
@@ -1864,17 +1884,19 @@ class pluginComments extends Plugin {
         $maxCommentLength = max(1, $this->getIntSetting('maxCommentLength', 1000));
         $rateLimitSeconds = max(0, $this->getIntSetting('rateLimitSeconds', 300));
         $smtpEnabled      = (bool) $this->getValue('smtpEnabled');
-        $smtpHost         = (string) $this->getValue('smtpHost');
+        // Valeurs decodees : la vue les echappe une seule fois a l'affichage
+        // (evite le double echappement &amp;amp; a chaque enregistrement).
+        $smtpHost         = (string) $this->getValue('smtpHost', false);
         $smtpPort         = max(1, (int) $this->getValue('smtpPort'));
         $smtpEncryption   = (string) $this->getValue('smtpEncryption');
         if (!in_array($smtpEncryption, ['none', 'tls', 'ssl'], true)) {
             $smtpEncryption = 'tls';
         }
         $smtpAuth         = (bool) $this->getValue('smtpAuth');
-        $smtpUsername     = (string) $this->getValue('smtpUsername');
-        $smtpPassword     = (string) $this->getValue('smtpPassword');
-        $smtpFromEmail    = (string) $this->getValue('smtpFromEmail');
-        $smtpFromName     = (string) $this->getValue('smtpFromName');
+        $smtpUsername     = (string) $this->getValue('smtpUsername', false);
+        $smtpPassword     = (string) $this->getValue('smtpPassword', false);
+        $smtpFromEmail    = (string) $this->getValue('smtpFromEmail', false);
+        $smtpFromName     = (string) $this->getValue('smtpFromName', false);
         $checkForUpdates  = (bool)   $this->getValue('checkForUpdates');
         $commentOrder     = $this->getStringSetting('commentOrder', 'desc');
         if (!in_array($commentOrder, ['asc', 'desc'], true)) {
