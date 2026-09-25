@@ -1,14 +1,7 @@
 <?php defined('BLUDIT') or die('Bludit CMS.'); ?>
 
 <div class="blc-admin" id="blc-admin-root"
-    data-csrf-token="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>"
-     data-label-enabled="<?php echo htmlspecialchars($plugin->t('status_enabled'), ENT_QUOTES, 'UTF-8'); ?>"
-     data-label-disabled="<?php echo htmlspecialchars($plugin->t('status_disabled'), ENT_QUOTES, 'UTF-8'); ?>"
-     data-error-action="<?php echo htmlspecialchars($plugin->t('admin_error_action'), ENT_QUOTES, 'UTF-8'); ?>"
-     data-saving-ok="<?php echo htmlspecialchars($plugin->t('admin_saved_ok'), ENT_QUOTES, 'UTF-8'); ?>"
-     data-saving-error="<?php echo htmlspecialchars($plugin->t('admin_saved_error'), ENT_QUOTES, 'UTF-8'); ?>"
-     data-saving-network-error="<?php echo htmlspecialchars($plugin->t('admin_saved_network_error'), ENT_QUOTES, 'UTF-8'); ?>"
-     data-smtp-test-running="<?php echo htmlspecialchars($plugin->t('setting_smtp_test_running'), ENT_QUOTES, 'UTF-8'); ?>">
+    data-csrf-token="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
 
     <!-- ── En-tête ────────────────────────────── -->
     <div class="blc-admin-header">

@@ -1808,7 +1808,48 @@ class pluginComments extends Plugin {
         $cssUrl = HTML_PATH_PLUGINS . $this->directoryName() . '/css/admin.css';
         $jsUrl  = HTML_PATH_PLUGINS . $this->directoryName() . '/js/admin.js';
         return '<link rel="stylesheet" href="' . $cssUrl . '">' . "\n"
+             . $this->adminI18nJson()
              . '<script src="' . $jsUrl . '" defer></script>' . "\n";
+    }
+
+    /**
+     * Traductions utilisees par admin.js, en bloc JSON non execute (compatible CSP).
+     * Emis uniquement sur la page du plugin et dans l'editeur de contenu.
+     */
+    private function adminI18nJson(): string
+    {
+        global $layout;
+
+        $slug   = isset($layout['slug']) ? (string) $layout['slug'] : '';
+        $params = isset($layout['parameters']) ? (string) $layout['parameters'] : '';
+        $isPluginPage = $slug === 'configure-plugin' && $params === $this->className();
+        $isEditor     = in_array($slug, ['new-content', 'edit-content'], true);
+        if (!$isPluginPage && !$isEditor) {
+            return '';
+        }
+
+        $keys = [
+            'enabled'            => 'status_enabled',
+            'disabled'           => 'status_disabled',
+            'errorAction'        => 'admin_error_action',
+            'savingOk'           => 'admin_saved_ok',
+            'savingError'        => 'admin_saved_error',
+            'savingNetworkError' => 'admin_saved_network_error',
+            'smtpTestRunning'    => 'setting_smtp_test_running',
+            'confirmDelete'      => 'admin_confirm_delete',
+            'paginationModeration' => 'admin_pagination_moderation',
+            'paginationPages'    => 'admin_pagination_pages',
+        ];
+        $strings = [];
+        foreach ($keys as $jsKey => $key) {
+            $strings[$jsKey] = $this->t($key);
+        }
+
+        $json = json_encode($strings, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
+        if (!is_string($json)) {
+            return '';
+        }
+        return '<script type="application/json" id="blc-i18n">' . $json . '</script>' . "\n";
     }
 
     public function adminBodyBegin(): string
@@ -1849,7 +1890,7 @@ class pluginComments extends Plugin {
         }
 
         $badge = $totalPending > 0
-            ? '<span class="blc-sidebar-badge" aria-label="' . (int) $totalPending . ' pending comments">' . (int) $totalPending . '</span>'
+            ? '<span class="blc-sidebar-badge" aria-label="' . htmlspecialchars($this->t('admin_sidebar_pending_aria', ['count' => (int) $totalPending]), ENT_QUOTES, 'UTF-8') . '">' . (int) $totalPending . '</span>'
             : '';
 
         return '<li class="nav-item">'

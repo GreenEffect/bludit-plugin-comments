@@ -6,15 +6,30 @@
   var csrfToken = (adminRoot && adminRoot.dataset.csrfToken)
     || (editorPanelNode && editorPanelNode.dataset.csrfToken)
     || '';
+  // Valeurs par defaut (anglais), remplacees par le bloc JSON #blc-i18n emis par le plugin.
   var I18N = {
-    enabled: (adminRoot && adminRoot.dataset.labelEnabled) || 'Enabled',
-    disabled: (adminRoot && adminRoot.dataset.labelDisabled) || 'Disabled',
-    errorAction: (adminRoot && adminRoot.dataset.errorAction) || 'Error while processing action. Please try again.',
-    savingOk: (adminRoot && adminRoot.dataset.savingOk) || 'Saved',
-    savingError: (adminRoot && adminRoot.dataset.savingError) || 'Error',
-    savingNetworkError: (adminRoot && adminRoot.dataset.savingNetworkError) || 'Network error',
-    smtpTestRunning: (adminRoot && adminRoot.dataset.smtpTestRunning) || 'SMTP test in progress...'
+    enabled: 'Enabled',
+    disabled: 'Disabled',
+    errorAction: 'Error while processing action. Please try again.',
+    savingOk: 'Saved',
+    savingError: 'Error',
+    savingNetworkError: 'Network error',
+    smtpTestRunning: 'SMTP test in progress...',
+    confirmDelete: 'Confirm deletion?',
+    paginationModeration: 'Moderation pagination',
+    paginationPages: 'Pages pagination'
   };
+  var i18nNode = document.getElementById('blc-i18n');
+  if (i18nNode) {
+    try {
+      var i18nData = JSON.parse(i18nNode.textContent);
+      Object.keys(I18N).forEach(function (key) {
+        if (i18nData && typeof i18nData[key] === 'string' && i18nData[key] !== '') {
+          I18N[key] = i18nData[key];
+        }
+      });
+    } catch (e) {}
+  }
 
   /* ═══════════════════════════════════════════════
      TABS
@@ -177,7 +192,7 @@
       items: moderationBlocks,
       perPage: 5,
       windowSize: 5,
-      ariaLabel: 'Pagination modération',
+      ariaLabel: I18N.paginationModeration,
       renderItem: function (item, visible) {
         item.style.display = visible ? '' : 'none';
       },
@@ -200,7 +215,7 @@
         items: pageRows,
         perPage: 5,
         windowSize: 5,
-        ariaLabel: 'Pagination des pages',
+        ariaLabel: I18N.paginationPages,
         renderItem: function (item, visible) {
           item.style.display = visible ? '' : 'none';
         }
@@ -225,7 +240,7 @@
     // Confirmation pour suppressions
     var confirmMsg = btn.dataset.confirm
       || (action.indexOf('delete') !== -1 || action.indexOf('clear') !== -1
-          ? 'Confirmer la suppression ?'
+          ? I18N.confirmDelete
           : null);
 
     if (confirmMsg && !confirm(confirmMsg)) return;
