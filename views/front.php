@@ -1,6 +1,6 @@
 <?php defined('BLUDIT') or die('Bludit CMS.'); ?>
 <section id="comments"
-         class="blc-front"
+         class="blc-front<?php echo $standalone ? ' blc-front--standalone' : ''; ?>"
          aria-label="<?php echo htmlspecialchars($plugin->t('front_comments_aria'), ENT_QUOTES, 'UTF-8'); ?>"
          data-comments-per-page="<?php echo $commentsPerPage; ?>"
          data-pagination-label="<?php echo htmlspecialchars($plugin->t('front_pagination_label'), ENT_QUOTES, 'UTF-8'); ?>">

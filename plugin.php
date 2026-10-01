@@ -1748,7 +1748,10 @@ class pluginComments extends Plugin {
         return '<link rel="stylesheet" href="' . $url . '">' . "\n";
     }
 
-    private function renderFrontComments(): string
+    /**
+     * @param bool $standalone true si rendu via siteBodyEnd (hors du conteneur du theme).
+     */
+    private function renderFrontComments(bool $standalone = false): string
     {
         global $page, $WHERE_AM_I;
 
@@ -1796,7 +1799,7 @@ class pluginComments extends Plugin {
 
     public function siteBodyEnd(): string
     {
-        return $this->renderFrontComments();
+        return $this->renderFrontComments(true);
     }
 
     // ──────────────────────────────────────────────
