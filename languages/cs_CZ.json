@@ -76,6 +76,8 @@
         "admin_pagination_moderation": "Stránkování moderace",
         "admin_pagination_pages": "Stránkování stránek",
         "admin_sidebar_pending_aria": "Čekající komentáře: {count}",
+        "editor_field_label": "Komentáře",
+        "editor_field_tip": "Povolit komentáře na této stránce (pouze administrátoři a editoři)",
         "front_comments_aria": "Komentáře",
         "front_comments_count": "{count} komentář(ů)",
         "front_no_comments": "Zatím tu nic není. Napište první komentář.",

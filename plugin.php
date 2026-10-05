@@ -14,6 +14,9 @@ class pluginComments extends Plugin {
     // Duree de validite d'un challenge ALTCHA (secondes).
     private const ALTCHA_CHALLENGE_TTL = 1200;
 
+    /** Nom du custom field Bludit pilotant l'activation des commentaires par page. */
+    private const CUSTOM_FIELD = 'blcComments';
+
     private $frontCommentsRendered = false;
     private $cachedTranslations = null;
 
@@ -408,6 +411,12 @@ class pluginComments extends Plugin {
             }
             $key     = $this->cleanKey($_POST['page_key'] ?? '');
             $enabled = !empty($_POST['enabled']);
+            if ($key === '') {
+                http_response_code(400);
+                header('Content-Type: application/json');
+                echo json_encode(['ok' => false]);
+                exit;
+            }
             $this->setPageCommentsEnabled($key, $enabled);
             if (!empty($_SERVER['HTTP_X_REQUESTED_WITH'])) {
                 header('Content-Type: application/json');
@@ -1808,6 +1817,12 @@ class pluginComments extends Plugin {
 
     public function adminHead(): string
     {
+        global $layout;
+        if (in_array((string) ($layout['slug'] ?? ''), ['new-content', 'edit-content'], true)) {
+            // Avant le rendu de la vue : l'editeur affiche alors la case dans l'onglet "Personnalise".
+            $this->ensureCommentsCustomField();
+        }
+
         $cssUrl = HTML_PATH_PLUGINS . $this->directoryName() . '/css/admin.css';
         $jsUrl  = HTML_PATH_PLUGINS . $this->directoryName() . '/js/admin.js';
         return '<link rel="stylesheet" href="' . $cssUrl . '">' . "\n"
@@ -1817,7 +1832,7 @@ class pluginComments extends Plugin {
 
     /**
      * Traductions utilisees par admin.js, en bloc JSON non execute (compatible CSP).
-     * Emis uniquement sur la page du plugin et dans l'editeur de contenu.
+     * Emis uniquement sur la page du plugin.
      */
     private function adminI18nJson(): string
     {
@@ -1825,9 +1840,7 @@ class pluginComments extends Plugin {
 
         $slug   = isset($layout['slug']) ? (string) $layout['slug'] : '';
         $params = isset($layout['parameters']) ? (string) $layout['parameters'] : '';
-        $isPluginPage = $slug === 'configure-plugin' && $params === $this->className();
-        $isEditor     = in_array($slug, ['new-content', 'edit-content'], true);
-        if (!$isPluginPage && !$isEditor) {
+        if ($slug !== 'configure-plugin' || $params !== $this->className()) {
             return '';
         }
 
@@ -1835,7 +1848,6 @@ class pluginComments extends Plugin {
             'enabled'            => 'status_enabled',
             'disabled'           => 'status_disabled',
             'errorAction'        => 'admin_error_action',
-            'savingOk'           => 'admin_saved_ok',
             'savingError'        => 'admin_saved_error',
             'savingNetworkError' => 'admin_saved_network_error',
             'smtpTestRunning'    => 'setting_smtp_test_running',
@@ -1855,28 +1867,110 @@ class pluginComments extends Plugin {
         return '<script type="application/json" id="blc-i18n">' . $json . '</script>' . "\n";
     }
 
+    /**
+     * Editeur de page : la case du custom field reflete page-settings.json
+     * (source de verite, aussi modifiable depuis l'onglet Pages du plugin).
+     * Modification en memoire uniquement, avant le rendu de la vue.
+     */
     public function adminBodyBegin(): string
     {
+        global $layout, $page;
+
+        if ((string) ($layout['slug'] ?? '') !== 'edit-content' || !isset($page) || !is_object($page)
+            || !method_exists($page, 'getValue') || !method_exists($page, 'setField')) {
+            return '';
+        }
+
+        $custom = $page->getValue('custom');
+        if (!is_array($custom)) {
+            $custom = [];
+        }
+        $custom[self::CUSTOM_FIELD] = ['value' => $this->isCommentsEnabled((string) $page->key())];
+        $page->setField('custom', $custom);
+
+        return '';
+    }
+
+    public function afterPageCreate($key = null)
+    {
+        $this->syncCommentsFromEditor($key);
+    }
+
+    public function afterPageModify($key = null)
+    {
+        $this->syncCommentsFromEditor($key);
+    }
+
+    /**
+     * Enregistre dans page-settings.json la valeur de la case envoyee par l'editeur.
+     * Ignore les enregistrements sans le champ (brouillon automatique, API)
+     * et les roles non autorises (meme regle que l'onglet Pages).
+     */
+    private function syncCommentsFromEditor($key): void
+    {
+        if (!is_string($key) || $key === '') {
+            return;
+        }
+        $posted = $_POST['custom'] ?? null;
+        if (!is_array($posted) || !array_key_exists(self::CUSTOM_FIELD, $posted)) {
+            return;
+        }
         if (!$this->canTogglePageComments()) {
-            return '';
+            return;
         }
+        $this->setPageCommentsEnabled($key, (string) $posted[self::CUSTOM_FIELD] === '1');
+    }
 
-        $uri = $_SERVER['REQUEST_URI'] ?? '';
-
-        // Détecter l'éditeur de page
-        if (!preg_match('/(new-content|edit-content)(\/([^\/?\s]+))?/', $uri, $m)) {
-            return '';
+    /**
+     * Declare le custom field dans les reglages du site s'il est absent.
+     * Fusion avec les champs existants ; un champ deja present (eventuellement
+     * personnalise par l'administrateur) n'est jamais modifie.
+     */
+    private function ensureCommentsCustomField(): void
+    {
+        global $site;
+        if (!isset($site) || !is_object($site) || !method_exists($site, 'customFields') || !method_exists($site, 'set')) {
+            return;
         }
+        $fields = $site->customFields();
+        if (!is_array($fields)) {
+            $fields = [];
+        }
+        if (isset($fields[self::CUSTOM_FIELD])) {
+            return;
+        }
+        $fields[self::CUSTOM_FIELD] = [
+            'type'  => 'bool',
+            'label' => $this->t('editor_field_label'),
+            'tip'   => $this->t('editor_field_tip'),
+        ];
+        $json = json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if (is_string($json)) {
+            $site->set(['customFields' => $json]);
+        }
+    }
 
-        $pageKey   = $m[3] ?? '';
-        $isEnabled = $pageKey ? $this->isCommentsEnabled($pageKey) : false;
-        $csrfToken = $this->csrfToken();
-        $ajaxBase  = HTML_PATH_ROOT;
-        $plugin    = $this;
+    private function removeCommentsCustomField(): void
+    {
+        global $site;
+        if (!isset($site) || !is_object($site) || !method_exists($site, 'customFields') || !method_exists($site, 'set')) {
+            return;
+        }
+        $fields = $site->customFields();
+        if (!is_array($fields) || !isset($fields[self::CUSTOM_FIELD])) {
+            return;
+        }
+        unset($fields[self::CUSTOM_FIELD]);
+        $json = empty($fields) ? '{}' : json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if (is_string($json)) {
+            $site->set(['customFields' => $json]);
+        }
+    }
 
-        ob_start();
-        include __DIR__ . '/views/page-editor-panel.php';
-        return ob_get_clean();
+    public function uninstall()
+    {
+        $this->removeCommentsCustomField();
+        return parent::uninstall();
     }
 
     public function adminSidebar(): string

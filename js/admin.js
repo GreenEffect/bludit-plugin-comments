@@ -2,16 +2,12 @@
 (function () {
   'use strict';
   var adminRoot = document.getElementById('blc-admin-root');
-  var editorPanelNode = document.getElementById('blc-editor-panel');
-  var csrfToken = (adminRoot && adminRoot.dataset.csrfToken)
-    || (editorPanelNode && editorPanelNode.dataset.csrfToken)
-    || '';
+  var csrfToken = (adminRoot && adminRoot.dataset.csrfToken) || '';
   // Valeurs par defaut (anglais), remplacees par le bloc JSON #blc-i18n emis par le plugin.
   var I18N = {
     enabled: 'Enabled',
     disabled: 'Disabled',
     errorAction: 'Error while processing action. Please try again.',
-    savingOk: 'Saved',
     savingError: 'Error',
     savingNetworkError: 'Network error',
     smtpTestRunning: 'SMTP test in progress...',
@@ -378,84 +374,6 @@
       .finally(function () {
         smtpTestBtn.disabled = false;
         smtpTestBtn.textContent = originalText;
-      });
-    });
-  }
-
-  /* ═══════════════════════════════════════════════
-     ÉDITEUR DE PAGE — panneau comments toggle
-  ══════════════════════════════════════════════════ */
-  var editorPanel = document.getElementById('blc-editor-panel');
-  if (editorPanel) {
-    editorPanel.style.display = '';
-
-    // Chercher la sidebar de l'éditeur Bludit (Bootstrap col)
-    var sidebar = document.querySelector('.col-md-3, .col-sm-4, #panel-right, .card-settings');
-    if (sidebar) {
-      sidebar.appendChild(editorPanel);
-    } else {
-      // Fallback : widget flottant
-      Object.assign(editorPanel.style, {
-        position: 'fixed',
-        bottom:   '20px',
-        right:    '20px',
-        zIndex:   '9999',
-        width:    '220px',
-        boxShadow:'0 4px 16px rgba(0,0,0,.12)',
-        borderRadius: '10px',
-      });
-      document.body.appendChild(editorPanel);
-    }
-  }
-
-  var editorToggle = document.getElementById('blc-page-comments-toggle');
-  if (editorToggle) {
-    editorToggle.addEventListener('change', function () {
-      var pageKey = this.dataset.pageKey;
-      var enabled = this.checked;
-      var toggleInput = this;
-
-      var label   = document.getElementById('blc-editor-toggle-label');
-      var saving  = document.getElementById('blc-editor-saving');
-
-      if (label) label.textContent = enabled ? I18N.enabled : I18N.disabled;
-
-      var fd = new FormData();
-      fd.append('bl_toggle_comments', '1');
-      fd.append('page_key', pageKey);
-      fd.append('enabled',  enabled ? '1' : '0');
-      fd.append('csrf_token', csrfToken);
-
-      fetch(window.location.href, {
-        method:  'POST',
-        body:    fd,
-        headers: { 'X-Requested-With': 'XMLHttpRequest' }
-      })
-      .then(function (r) {
-        if (!r.ok) {
-          throw new Error('HTTP ' + r.status);
-        }
-        return r.json();
-      })
-      .then(function (data) {
-        if (!data.ok) {
-          toggleInput.checked = !enabled;
-          if (label) label.textContent = !enabled ? I18N.enabled : I18N.disabled;
-        }
-        if (saving) {
-          saving.textContent = data.ok ? I18N.savingOk : I18N.savingError;
-          saving.classList.add('visible');
-          setTimeout(function () { saving.classList.remove('visible'); }, 2200);
-        }
-      })
-      .catch(function () {
-        toggleInput.checked = !enabled;
-        if (label) label.textContent = !enabled ? I18N.enabled : I18N.disabled;
-        if (saving) {
-          saving.textContent = I18N.savingNetworkError;
-          saving.classList.add('visible');
-          setTimeout(function () { saving.classList.remove('visible'); }, 2200);
-        }
       });
     });
   }

@@ -78,6 +78,8 @@
         "admin_pagination_moderation": "Moderation pagination",
         "admin_pagination_pages": "Pages pagination",
         "admin_sidebar_pending_aria": "{count} pending comment(s)",
+        "editor_field_label": "Comments",
+        "editor_field_tip": "Enable comments on this page (administrators and editors only)",
         "front_comments_aria": "Comments",
         "front_comments_count": "{count} comment(s)",
         "front_no_comments": "No comments yet. Be the first to comment.",
