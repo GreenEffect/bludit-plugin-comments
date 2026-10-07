@@ -24,7 +24,6 @@
         "admin_pages_help": "Enable or disable comments for each page. You can also do this directly from the page editor.",
         "admin_no_pages_found": "No pages found.",
         "admin_error_action": "Error while processing action. Please try again.",
-        "admin_saved_ok": "Saved",
         "admin_saved_error": "Error",
         "admin_saved_network_error": "Network error",
         "admin_save_hint": "Click Save at the top of the page to save these settings.",

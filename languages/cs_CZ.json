@@ -24,7 +24,6 @@
         "admin_pages_help": "Povolte nebo zakažte komentáře pro jednotlivé stránky. Můžete to také nastavit přímo v editoru stránky.",
         "admin_no_pages_found": "Nebyly nalezeny žádné stránky.",
         "admin_error_action": "Při zpracování akce došlo k chybě. Zkuste to prosím znovu.",
-        "admin_saved_ok": "Uloženo",
         "admin_saved_error": "Chyba",
         "admin_saved_network_error": "Chyba sítě",
         "admin_save_hint": "Pro uložení těchto nastavení klikněte nahoře na stránce na tlačítko Uložit.",

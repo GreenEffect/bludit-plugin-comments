@@ -24,7 +24,6 @@
         "admin_pages_help": "Activez ou désactivez les commentaires pour chaque page. Vous pouvez aussi le faire directement depuis l'éditeur de page.",
         "admin_no_pages_found": "Aucune page trouvée.",
         "admin_error_action": "Erreur lors de l'action. Veuillez réessayer.",
-        "admin_saved_ok": "Sauvegarde effectuée",
         "admin_saved_error": "Erreur",
         "admin_saved_network_error": "Erreur réseau",
         "admin_save_hint": "Cliquez sur Save en haut de page pour enregistrer ces réglages.",
