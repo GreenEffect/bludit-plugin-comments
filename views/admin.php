@@ -85,7 +85,7 @@
             <div class="blc-page-block__header" data-toggle="page-<?php echo htmlspecialchars($pg['key'], ENT_QUOTES, 'UTF-8'); ?>">
                 <span class="blc-page-block__title">
                     <?php echo htmlspecialchars($pg['title'], ENT_QUOTES, 'UTF-8'); ?>
-                    <span class="blc-page-key"><?php echo htmlspecialchars($pg['key'], ENT_QUOTES, 'UTF-8'); ?></span>
+                    <span class="blc-page-key"><?php echo htmlspecialchars($pg['displayKey'] ?? $pg['key'], ENT_QUOTES, 'UTF-8'); ?></span>
                 </span>
                 <span class="blc-page-block__badges">
                     <?php if ($countP > 0): ?>

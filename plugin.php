@@ -17,6 +17,9 @@ class pluginComments extends Plugin {
     /** Nom du custom field Bludit pilotant l'activation des commentaires par page. */
     private const CUSTOM_FIELD = 'blcComments';
 
+    /** @var array<string, array>|null Index cle nettoyee => page Bludit (cache par requete). */
+    private ?array $storageKeyIndex = null;
+
     private $frontCommentsRendered = false;
     private $cachedTranslations = null;
 
@@ -514,6 +517,28 @@ class pluginComments extends Plugin {
     private function cleanKey(string $key): string
     {
         return preg_replace('/[^a-zA-Z0-9_\-]/', '_', $key);
+    }
+
+    /**
+     * Retrouve la page Bludit correspondant a une cle de stockage (cle nettoyee).
+     * Les cles contenant des caracteres non ASCII (accents, emoji) sont stockees
+     * sous leur forme nettoyee : la correspondance directe echoue alors.
+     */
+    private function findBluditPageByStorageKey(string $storageKey, array $allPages): ?array
+    {
+        if (isset($allPages[$storageKey])) {
+            return $allPages[$storageKey];
+        }
+        if ($this->storageKeyIndex === null) {
+            $this->storageKeyIndex = [];
+            foreach ($allPages as $key => $data) {
+                $clean = $this->cleanKey((string) $key);
+                if (!isset($this->storageKeyIndex[$clean])) {
+                    $this->storageKeyIndex[$clean] = $data;
+                }
+            }
+        }
+        return $this->storageKeyIndex[$storageKey] ?? null;
     }
 
     // ──────────────────────────────────────────────
@@ -1437,7 +1462,8 @@ class pluginComments extends Plugin {
         }
 
         $allPages = $this->getBluditPages();
-        $pageTitle = isset($allPages[$pageKey]['title']) ? (string) $allPages[$pageKey]['title'] : (string) $pageKey;
+        $bluditPage = $this->findBluditPageByStorageKey($pageKey, $allPages);
+        $pageTitle = isset($bluditPage['title']) ? (string) $bluditPage['title'] : (string) $pageKey;
         $author = trim((string) ($newComment['author'] ?? ''));
         $content = trim((string) ($newComment['content'] ?? ''));
         // preg_replace renvoie null sur un UTF-8 invalide : on garde alors le texte brut.
@@ -1711,9 +1737,11 @@ class pluginComments extends Plugin {
                 if (!is_dir($fullPath)) {
                     continue;
                 }
+                $bluditPage = $this->findBluditPageByStorageKey($entry, $allPages);
                 $allEntries[$entry] = [
-                    'key'      => $entry,
-                    'title'    => $allPages[$entry]['title'] ?? $entry,
+                    'key'        => $entry,
+                    'displayKey' => (string) ($bluditPage['key'] ?? $entry),
+                    'title'      => (string) ($bluditPage['title'] ?? $entry),
                     'pending'  => $this->loadComments($entry, 'pending'),
                     'approved' => $this->loadComments($entry, 'approved'),
                     'enabled'  => isset($settings[$entry]['enabled']) ? (bool) $settings[$entry]['enabled'] : false,
@@ -1724,9 +1752,11 @@ class pluginComments extends Plugin {
         // Ajouter les pages avec settings mais sans commentaires encore
         foreach ($settings as $key => $cfg) {
             if (!isset($allEntries[$key])) {
+                $bluditPage = $this->findBluditPageByStorageKey((string) $key, $allPages);
                 $allEntries[$key] = [
-                    'key'      => $key,
-                    'title'    => $allPages[$key]['title'] ?? $key,
+                    'key'        => $key,
+                    'displayKey' => (string) ($bluditPage['key'] ?? $key),
+                    'title'      => (string) ($bluditPage['title'] ?? $key),
                     'pending'  => [],
                     'approved' => [],
                     'enabled'  => (bool) ($cfg['enabled'] ?? false),
