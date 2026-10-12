@@ -17,6 +17,10 @@ class pluginComments extends Plugin {
     /** Nom du custom field Bludit pilotant l'activation des commentaires par page. */
     private const CUSTOM_FIELD = 'blcComments';
 
+    /** Valeurs autorisees pour le nombre d'elements par page dans l'administration. */
+    private const ADMIN_PER_PAGE_OPTIONS = [5, 10, 20, 50, 100];
+    private const ADMIN_PER_PAGE_DEFAULT = 10;
+
     /** @var array<string, array>|null Index cle nettoyee => page Bludit (cache par requete). */
     private ?array $storageKeyIndex = null;
 
@@ -298,7 +302,7 @@ class pluginComments extends Plugin {
 
     private function syncRuntimeSettingsFromAdminPost(): void
     {
-        $settingsKeys = ['requireApproval', 'commentsPerPage', 'minCommentLength', 'maxCommentLength', 'rateLimitSeconds', 'commentOrder', 'altchaAlgorithm'];
+        $settingsKeys = ['requireApproval', 'commentsPerPage', 'minCommentLength', 'maxCommentLength', 'rateLimitSeconds', 'commentOrder', 'altchaAlgorithm', 'adminPerPage'];
         $hasSettingsPost = false;
         foreach ($settingsKeys as $k) {
             if (array_key_exists($k, $_POST)) {
@@ -325,6 +329,7 @@ class pluginComments extends Plugin {
             $current['commentOrder'] = in_array($rawOrder, ['asc', 'desc'], true) ? $rawOrder : 'desc';
             $rawAlgo = isset($_POST['altchaAlgorithm']) ? strtoupper((string) $_POST['altchaAlgorithm']) : 'SHA-256';
             $current['altchaAlgorithm'] = in_array($rawAlgo, ['SHA-256', 'SHA-384', 'SHA-512'], true) ? $rawAlgo : 'SHA-256';
+            $current['adminPerPage'] = $this->normalizeAdminPerPage((int) ($_POST['adminPerPage'] ?? self::ADMIN_PER_PAGE_DEFAULT));
 
             return $oldRate !== null && $oldRate !== (int) $current['rateLimitSeconds'];
         });
@@ -335,6 +340,11 @@ class pluginComments extends Plugin {
                 $data = [];
             }, 0);
         }
+    }
+
+    private function normalizeAdminPerPage(int $value): int
+    {
+        return in_array($value, self::ADMIN_PER_PAGE_OPTIONS, true) ? $value : self::ADMIN_PER_PAGE_DEFAULT;
     }
 
     private function rateLimitsFile(): string
@@ -359,6 +369,7 @@ class pluginComments extends Plugin {
             'maxCommentLength' => 1000,
             'rateLimitSeconds' => 300,
             'commentOrder'      => 'desc',
+            'adminPerPage'     => self::ADMIN_PER_PAGE_DEFAULT,
             'altchaAlgorithm'  => 'SHA-256',
             'altchaSecret'     => '',
             'smtpEnabled'      => 0,
@@ -2074,6 +2085,9 @@ class pluginComments extends Plugin {
         if (!in_array($altchaAlgorithm, ['SHA-256', 'SHA-384', 'SHA-512'], true)) {
             $altchaAlgorithm = 'SHA-256';
         }
+
+        $adminPerPage        = $this->normalizeAdminPerPage($this->getIntSetting('adminPerPage', self::ADMIN_PER_PAGE_DEFAULT));
+        $adminPerPageOptions = self::ADMIN_PER_PAGE_OPTIONS;
 
         $updateAvailable = false;
         $latestVersion   = '';

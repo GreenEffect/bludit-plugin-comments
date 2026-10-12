@@ -3,6 +3,10 @@
   'use strict';
   var adminRoot = document.getElementById('blc-admin-root');
   var csrfToken = (adminRoot && adminRoot.dataset.csrfToken) || '';
+  var adminPerPage = parseInt((adminRoot && adminRoot.dataset.perPage) || '', 10);
+  if (!(adminPerPage > 0)) {
+    adminPerPage = 10;
+  }
   // Valeurs par defaut (anglais), remplacees par le bloc JSON #blc-i18n emis par le plugin.
   var I18N = {
     enabled: 'Enabled',
@@ -177,7 +181,7 @@
     }
   }
 
-  // Pagination onglet Modération (5 blocs par page)
+  // Pagination onglet Modération (nombre de blocs par page réglable)
   var moderationPanel = document.getElementById('blc-tab-moderation');
   if (moderationPanel) {
     var moderationBlocks = Array.prototype.slice.call(
@@ -186,7 +190,7 @@
     createPagination({
       container: moderationPanel,
       items: moderationBlocks,
-      perPage: 5,
+      perPage: adminPerPage,
       windowSize: 5,
       ariaLabel: I18N.paginationModeration,
       renderItem: function (item, visible) {
@@ -198,7 +202,7 @@
     });
   }
 
-  // Pagination onglet Pages (5 lignes par page)
+  // Pagination onglet Pages (nombre de lignes par page réglable)
   var pagesPanel = document.getElementById('blc-tab-pages');
   if (pagesPanel) {
     var pagesTable = pagesPanel.querySelector('.blc-pages-table');
@@ -209,7 +213,7 @@
       createPagination({
         container: pagesPanel,
         items: pageRows,
-        perPage: 5,
+        perPage: adminPerPage,
         windowSize: 5,
         ariaLabel: I18N.paginationPages,
         renderItem: function (item, visible) {

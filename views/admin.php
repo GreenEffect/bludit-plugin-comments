@@ -1,7 +1,8 @@
 <?php defined('BLUDIT') or die('Bludit CMS.'); ?>
 
 <div class="blc-admin" id="blc-admin-root"
-    data-csrf-token="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
+    data-csrf-token="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>"
+    data-per-page="<?php echo (int) $adminPerPage; ?>">
 
     <!-- ── En-tête ────────────────────────────── -->
     <div class="blc-admin-header">
@@ -331,6 +332,18 @@
                     </option>
                 </select>
                 <p class="blc-setting__help"><?php echo htmlspecialchars($plugin->t('setting_comment_order_help'), ENT_QUOTES, 'UTF-8'); ?></p>
+            </div>
+
+            <div class="blc-setting">
+                <label class="blc-setting__label" for="s-admin-per-page">
+                    <?php echo htmlspecialchars($plugin->t('setting_admin_per_page'), ENT_QUOTES, 'UTF-8'); ?>
+                </label>
+                <select id="s-admin-per-page" name="adminPerPage">
+                    <?php foreach ($adminPerPageOptions as $opt): ?>
+                    <option value="<?php echo (int) $opt; ?>" <?php echo (int) $opt === (int) $adminPerPage ? 'selected' : ''; ?>><?php echo (int) $opt; ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <p class="blc-setting__help"><?php echo htmlspecialchars($plugin->t('setting_admin_per_page_help'), ENT_QUOTES, 'UTF-8'); ?></p>
             </div>
 
             <div class="blc-setting">
