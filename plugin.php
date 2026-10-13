@@ -1710,6 +1710,7 @@ class pluginComments extends Plugin {
                     $result[$key] = [
                         'key'   => $key,
                         'title' => $title,
+                        'date'  => (string) ($data['date'] ?? ''),
                     ];
                 }
                 return $result;
@@ -1753,6 +1754,7 @@ class pluginComments extends Plugin {
                     'key'        => $entry,
                     'displayKey' => (string) ($bluditPage['key'] ?? $entry),
                     'title'      => (string) ($bluditPage['title'] ?? $entry),
+                    'date'       => (string) ($bluditPage['date'] ?? ''),
                     'pending'  => $this->loadComments($entry, 'pending'),
                     'approved' => $this->loadComments($entry, 'approved'),
                     'enabled'  => isset($settings[$entry]['enabled']) ? (bool) $settings[$entry]['enabled'] : false,
@@ -1768,6 +1770,7 @@ class pluginComments extends Plugin {
                     'key'        => $key,
                     'displayKey' => (string) ($bluditPage['key'] ?? $key),
                     'title'      => (string) ($bluditPage['title'] ?? $key),
+                    'date'       => (string) ($bluditPage['date'] ?? ''),
                     'pending'  => [],
                     'approved' => [],
                     'enabled'  => (bool) ($cfg['enabled'] ?? false),
@@ -1782,8 +1785,14 @@ class pluginComments extends Plugin {
             }
         }
 
-        // Tri par nombre de commentaires en attente (desc)
-        uasort($result, fn($a, $b) => count($b['pending']) <=> count($a['pending']));
+        // Tri : commentaires en attente (desc), puis date de publication (plus recente
+        // d'abord, comme l'onglet Pages), puis titre. Date Bludit "Y-m-d H:i:s" :
+        // la comparaison de chaines suffit ; sans date (page supprimee) => en fin de liste.
+        uasort($result, function (array $a, array $b): int {
+            return (count($b['pending']) <=> count($a['pending']))
+                ?: strcmp($b['date'], $a['date'])
+                ?: strnatcasecmp($a['title'], $b['title']);
+        });
 
         return $result;
     }
