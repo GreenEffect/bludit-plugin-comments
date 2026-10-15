@@ -77,12 +77,22 @@
         </div>
         <?php else: ?>
 
+        <div class="blc-search" role="search">
+            <input type="search"
+                   class="blc-search__input"
+                   id="blc-search-moderation"
+                   data-search-scope="moderation"
+                   placeholder="<?php echo htmlspecialchars($plugin->t('admin_search_placeholder'), ENT_QUOTES, 'UTF-8'); ?>"
+                   aria-label="<?php echo htmlspecialchars($plugin->t('admin_search_label'), ENT_QUOTES, 'UTF-8'); ?>"
+                   autocomplete="off">
+        </div>
+
         <?php foreach ($pagesWithComments as $pg): ?>
         <?php
             $countP = count($pg['pending']);
             $countA = count($pg['approved']);
         ?>
-        <div class="blc-page-block">
+        <div class="blc-page-block" data-search="<?php echo htmlspecialchars($pg['title'] . ' ' . ($pg['displayKey'] ?? $pg['key']), ENT_QUOTES, 'UTF-8'); ?>">
             <div class="blc-page-block__header" data-toggle="page-<?php echo htmlspecialchars($pg['key'], ENT_QUOTES, 'UTF-8'); ?>">
                 <span class="blc-page-block__title">
                     <?php echo htmlspecialchars($pg['title'], ENT_QUOTES, 'UTF-8'); ?>
@@ -210,6 +220,9 @@
             </div>
         </div>
         <?php endforeach; ?>
+        <p class="blc-search__empty" data-search-empty="moderation" role="status" hidden>
+            <?php echo htmlspecialchars($plugin->t('admin_search_no_results'), ENT_QUOTES, 'UTF-8'); ?>
+        </p>
         <?php endif; ?>
     </div>
 
@@ -224,10 +237,19 @@
         <?php if (empty($allBluditPages)): ?>
         <p class="blc-empty"><?php echo htmlspecialchars($plugin->t('admin_no_pages_found'), ENT_QUOTES, 'UTF-8'); ?></p>
         <?php else: ?>
+        <div class="blc-search" role="search">
+            <input type="search"
+                   class="blc-search__input"
+                   id="blc-search-pages"
+                   data-search-scope="pages"
+                   placeholder="<?php echo htmlspecialchars($plugin->t('admin_search_placeholder'), ENT_QUOTES, 'UTF-8'); ?>"
+                   aria-label="<?php echo htmlspecialchars($plugin->t('admin_search_label'), ENT_QUOTES, 'UTF-8'); ?>"
+                   autocomplete="off">
+        </div>
         <div class="blc-pages-table">
             <?php foreach ($allBluditPages as $bp): ?>
             <?php $isEnabled = $plugin->isCommentsEnabled($bp['key']); ?>
-            <div class="blc-pages-row">
+            <div class="blc-pages-row" data-search="<?php echo htmlspecialchars($bp['title'] . ' ' . $bp['key'], ENT_QUOTES, 'UTF-8'); ?>">
                 <span class="blc-pages-row__title">
                     <?php echo htmlspecialchars($bp['title'], ENT_QUOTES, 'UTF-8'); ?>
                     <small><?php echo htmlspecialchars($bp['key'], ENT_QUOTES, 'UTF-8'); ?></small>
@@ -245,6 +267,9 @@
             </div>
             <?php endforeach; ?>
         </div>
+        <p class="blc-search__empty" data-search-empty="pages" role="status" hidden>
+            <?php echo htmlspecialchars($plugin->t('admin_search_no_results'), ENT_QUOTES, 'UTF-8'); ?>
+        </p>
         <?php endif; ?>
     </div>
 

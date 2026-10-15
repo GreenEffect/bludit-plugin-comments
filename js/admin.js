@@ -61,22 +61,22 @@
     });
   });
 
+  // Pagination cote client. Retourne un controleur dont setItems() permet de
+  // paginer un sous-ensemble (resultats de recherche) : les autres elements sont masques.
   function createPagination(options) {
     var container = options.container;
-    var items = options.items;
+    var allItems = (options.items || []).slice();
+    var items = allItems;
     var perPage = options.perPage;
     var windowSize = options.windowSize || 5;
     var renderItem = options.renderItem;
     var onPageChange = options.onPageChange || function () {};
 
-    if (!container || !items || !items.length || items.length <= perPage) {
-      if (typeof renderItem === 'function') {
-        items.forEach(function (item) { renderItem(item, true); });
-      }
-      return;
+    if (!container || typeof renderItem !== 'function') {
+      return null;
     }
 
-    var totalPages = Math.ceil(items.length / perPage);
+    var totalPages = 1;
     var currentPage = 1;
     var nav = document.createElement('nav');
     nav.className = 'blc-pagination';
@@ -85,6 +85,11 @@
 
     function renderControls() {
       nav.innerHTML = '';
+      if (totalPages <= 1) {
+        nav.style.display = 'none';
+        return;
+      }
+      nav.style.display = '';
 
       var prevBtn = document.createElement('button');
       prevBtn.type = 'button';
@@ -126,24 +131,79 @@
       nav.appendChild(nextBtn);
     }
 
-    function renderPage() {
+    // notify = false lors d'un filtrage : pas d'ouverture automatique de bloc a chaque frappe.
+    function renderPage(notify) {
       var startIndex = (currentPage - 1) * perPage;
-      var endIndex = startIndex + perPage;
-      items.forEach(function (item, index) {
-        if (typeof renderItem === 'function') {
-          renderItem(item, index >= startIndex && index < endIndex);
-        }
+      var visible = items.slice(startIndex, startIndex + perPage);
+      allItems.forEach(function (item) {
+        renderItem(item, visible.indexOf(item) !== -1);
       });
       renderControls();
-      onPageChange(currentPage);
+      // Comme avant : onPageChange seulement quand la liste est paginee.
+      if (notify && totalPages > 1) {
+        onPageChange(currentPage);
+      }
     }
 
     function goToPage(page) {
       currentPage = Math.max(1, Math.min(totalPages, page));
-      renderPage();
+      renderPage(true);
     }
 
-    renderPage();
+    function setItems(newItems, notify) {
+      items = newItems;
+      currentPage = 1;
+      totalPages = Math.max(1, Math.ceil(items.length / perPage));
+      renderPage(notify);
+    }
+
+    setItems(allItems, true);
+
+    return { setItems: setItems };
+  }
+
+  /* ═══════════════════════════════════════════════
+     RECHERCHE (onglets Modération et Pages)
+  ══════════════════════════════════════════════════ */
+  // Insensible a la casse et aux accents ; apostrophe typographique = apostrophe droite.
+  function normalizeSearch(value) {
+    var s = String(value || '');
+    if (typeof s.normalize === 'function') {
+      s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+    return s.replace(/[\u2018\u2019]/g, "'").toLowerCase();
+  }
+
+  function setupSearch(scope, items, pagination) {
+    var input = document.querySelector('.blc-search__input[data-search-scope="' + scope + '"]');
+    if (!input || !pagination) {
+      return;
+    }
+    var emptyMsg = document.querySelector('[data-search-empty="' + scope + '"]');
+    var haystacks = items.map(function (item) {
+      return normalizeSearch(item.getAttribute('data-search'));
+    });
+
+    function apply() {
+      var terms = normalizeSearch(input.value).split(/\s+/).filter(Boolean);
+      var matched = items.filter(function (item, index) {
+        return terms.every(function (term) {
+          return haystacks[index].indexOf(term) !== -1;
+        });
+      });
+      pagination.setItems(matched, false);
+      if (emptyMsg) {
+        emptyMsg.hidden = matched.length !== 0;
+      }
+    }
+
+    input.addEventListener('input', apply);
+    // Le panneau est dans le formulaire des reglages Bludit : Entree ne doit pas l'envoyer.
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+      }
+    });
   }
 
   /* ═══════════════════════════════════════════════
@@ -187,7 +247,7 @@
     var moderationBlocks = Array.prototype.slice.call(
       moderationPanel.querySelectorAll('.blc-page-block')
     );
-    createPagination({
+    var moderationPagination = createPagination({
       container: moderationPanel,
       items: moderationBlocks,
       perPage: adminPerPage,
@@ -200,6 +260,7 @@
         openFirstVisiblePendingBlock();
       }
     });
+    setupSearch('moderation', moderationBlocks, moderationPagination);
   }
 
   // Pagination onglet Pages (nombre de lignes par page réglable)
@@ -210,7 +271,7 @@
       var pageRows = Array.prototype.slice.call(
         pagesTable.querySelectorAll('.blc-pages-row')
       );
-      createPagination({
+      var pagesPagination = createPagination({
         container: pagesPanel,
         items: pageRows,
         perPage: adminPerPage,
@@ -220,6 +281,7 @@
           item.style.display = visible ? '' : 'none';
         }
       });
+      setupSearch('pages', pageRows, pagesPagination);
     }
   }
 
