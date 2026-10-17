@@ -438,6 +438,28 @@ class pluginComments extends Plugin {
                 exit;
             }
         }
+
+        // ── Activation en masse (onglet Pages, AJAX) ─────
+        // Memes controles que le toggle unitaire ; seules les pages Bludit existantes sont prises en compte.
+        if (!empty($_POST['bl_toggle_comments_bulk']) && $this->isUserLogged()) {
+            if (!$this->canTogglePageComments()) {
+                $this->rejectAdminForbiddenRequest();
+            }
+            if (!$this->validateCsrf((string) ($_POST['csrf_token'] ?? ''))) {
+                $this->rejectAdminCsrfRequest();
+            }
+            $enabled = !empty($_POST['enabled']);
+            $keys    = $this->filterBulkPageKeys($_POST['page_keys'] ?? null);
+            header('Content-Type: application/json');
+            if (empty($keys)) {
+                http_response_code(400);
+                echo json_encode(['ok' => false]);
+                exit;
+            }
+            $this->setPagesCommentsEnabled($keys, $enabled);
+            echo json_encode(['ok' => true, 'enabled' => $enabled, 'count' => count($keys)]);
+            exit;
+        }
     }
 
     // ──────────────────────────────────────────────
@@ -596,6 +618,47 @@ class pluginComments extends Plugin {
         $pageKey = $this->cleanKey($pageKey);
         $s = $this->loadPageSettings();
         return isset($s[$pageKey]['enabled']) ? (bool) $s[$pageKey]['enabled'] : false;
+    }
+
+    /**
+     * Cles recues pour l'activation en masse : tableau de chaines, pages Bludit
+     * existantes uniquement, nettoyees et dedoublonnees.
+     *
+     * @param mixed $raw
+     * @return string[]
+     */
+    private function filterBulkPageKeys($raw): array
+    {
+        if (!is_array($raw)) {
+            return [];
+        }
+        $known = $this->getBluditPages();
+        $keys  = [];
+        foreach ($raw as $key) {
+            if (!is_string($key) || !isset($known[$key])) {
+                continue;
+            }
+            $clean = $this->cleanKey($key);
+            if ($clean !== '') {
+                $keys[$clean] = true;
+            }
+        }
+        return array_keys($keys);
+    }
+
+    /**
+     * Active ou desactive les commentaires sur plusieurs pages en une seule
+     * ecriture verrouillee de page-settings.json.
+     *
+     * @param string[] $pageKeys cles deja nettoyees
+     */
+    private function setPagesCommentsEnabled(array $pageKeys, bool $enabled): void
+    {
+        $this->updateJsonFile($this->pageSettingsFile(), function (array &$s) use ($pageKeys, $enabled) {
+            foreach ($pageKeys as $pageKey) {
+                $s[$pageKey]['enabled'] = $enabled;
+            }
+        });
     }
 
     private function setPageCommentsEnabled(string $pageKey, bool $enabled): void
@@ -1904,6 +1967,8 @@ class pluginComments extends Plugin {
             'confirmDelete'      => 'admin_confirm_delete',
             'paginationModeration' => 'admin_pagination_moderation',
             'paginationPages'    => 'admin_pagination_pages',
+            'bulkConfirmEnable'  => 'admin_bulk_confirm_enable',
+            'bulkConfirmDisable' => 'admin_bulk_confirm_disable',
         ];
         $strings = [];
         foreach ($keys as $jsKey => $key) {

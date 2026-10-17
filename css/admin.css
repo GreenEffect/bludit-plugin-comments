@@ -423,6 +423,28 @@
     margin-bottom: 1rem;
 }
 
+.blc-pages-tools {
+    display:         flex;
+    flex-wrap:       wrap;
+    align-items:     flex-start;
+    justify-content: space-between;
+    gap:             .75rem;
+}
+
+.blc-pages-tools .blc-search {
+    flex:          1 1 260px;
+    margin-bottom: 0;
+}
+
+.blc-bulk-toggle {
+    display: flex;
+    gap:     .5rem;
+}
+
+.blc-bulk-toggle__help {
+    margin: .4rem 0 1rem;
+}
+
 .blc-search__input {
     box-sizing:    border-box;
     width:         100%;

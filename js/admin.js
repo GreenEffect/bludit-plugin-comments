@@ -17,7 +17,9 @@
     smtpTestRunning: 'SMTP test in progress...',
     confirmDelete: 'Confirm deletion?',
     paginationModeration: 'Moderation pagination',
-    paginationPages: 'Pages pagination'
+    paginationPages: 'Pages pagination',
+    bulkConfirmEnable: 'Enable comments on {count} page(s)?',
+    bulkConfirmDisable: 'Disable comments on {count} page(s)?'
   };
   var i18nNode = document.getElementById('blc-i18n');
   if (i18nNode) {
@@ -174,10 +176,13 @@
     return s.replace(/[\u2018\u2019]/g, "'").toLowerCase();
   }
 
+  // Retourne une fonction donnant les elements correspondant a la recherche courante.
   function setupSearch(scope, items, pagination) {
+    var matched = items;
+    var getMatched = function () { return matched; };
     var input = document.querySelector('.blc-search__input[data-search-scope="' + scope + '"]');
     if (!input || !pagination) {
-      return;
+      return getMatched;
     }
     var emptyMsg = document.querySelector('[data-search-empty="' + scope + '"]');
     var haystacks = items.map(function (item) {
@@ -186,7 +191,7 @@
 
     function apply() {
       var terms = normalizeSearch(input.value).split(/\s+/).filter(Boolean);
-      var matched = items.filter(function (item, index) {
+      matched = items.filter(function (item, index) {
         return terms.every(function (term) {
           return haystacks[index].indexOf(term) !== -1;
         });
@@ -204,6 +209,7 @@
         e.preventDefault();
       }
     });
+    return getMatched;
   }
 
   /* ═══════════════════════════════════════════════
@@ -281,8 +287,68 @@
           item.style.display = visible ? '' : 'none';
         }
       });
-      setupSearch('pages', pageRows, pagesPagination);
+      var getMatchedPageRows = setupSearch('pages', pageRows, pagesPagination);
+      setupBulkToggle(getMatchedPageRows);
     }
+  }
+
+  /* ═══════════════════════════════════════════════
+     ACTIVATION EN MASSE (onglet Pages)
+     S'applique aux lignes correspondant a la recherche (toutes si champ vide).
+  ══════════════════════════════════════════════════ */
+  function setupBulkToggle(getRows) {
+    var buttons = Array.prototype.slice.call(document.querySelectorAll('.blc-bulk-toggle__btn'));
+    buttons.forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        var enabled = btn.getAttribute('data-bulk-enabled') === '1';
+        var inputs = getRows().map(function (row) {
+          return row.querySelector('.blc-page-toggle');
+        }).filter(Boolean);
+        if (!inputs.length) return;
+
+        var message = (enabled ? I18N.bulkConfirmEnable : I18N.bulkConfirmDisable)
+          .replace('{count}', String(inputs.length));
+        if (!confirm(message)) return;
+
+        var fd = new FormData();
+        fd.append('bl_toggle_comments_bulk', '1');
+        fd.append('enabled', enabled ? '1' : '0');
+        fd.append('csrf_token', csrfToken);
+        inputs.forEach(function (input) {
+          fd.append('page_keys[]', input.dataset.pageKey);
+        });
+
+        buttons.forEach(function (b) { b.disabled = true; });
+        fetch(window.location.href, {
+          method: 'POST',
+          body: fd,
+          headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(function (r) {
+          if (!r.ok) {
+            throw new Error('HTTP ' + r.status);
+          }
+          return r.json();
+        })
+        .then(function (data) {
+          if (!data || !data.ok) {
+            throw new Error('bulk');
+          }
+          inputs.forEach(function (input) {
+            input.checked = enabled;
+            var statusEl = input.closest('.blc-toggle').querySelector('.blc-toggle__status');
+            if (statusEl) statusEl.textContent = enabled ? I18N.enabled : I18N.disabled;
+          });
+        })
+        .catch(function () {
+          alert(I18N.errorAction);
+        })
+        .finally(function () {
+          buttons.forEach(function (b) { b.disabled = false; });
+        });
+      });
+    });
   }
 
   /* ═══════════════════════════════════════════════

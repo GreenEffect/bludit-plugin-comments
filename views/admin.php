@@ -237,6 +237,7 @@
         <?php if (empty($allBluditPages)): ?>
         <p class="blc-empty"><?php echo htmlspecialchars($plugin->t('admin_no_pages_found'), ENT_QUOTES, 'UTF-8'); ?></p>
         <?php else: ?>
+        <div class="blc-pages-tools">
         <div class="blc-search" role="search">
             <input type="search"
                    class="blc-search__input"
@@ -246,6 +247,16 @@
                    aria-label="<?php echo htmlspecialchars($plugin->t('admin_search_label'), ENT_QUOTES, 'UTF-8'); ?>"
                    autocomplete="off">
         </div>
+        <div class="blc-bulk-toggle">
+            <button type="button" class="blc-btn blc-btn--approve blc-bulk-toggle__btn" data-bulk-enabled="1">
+                <?php echo htmlspecialchars($plugin->t('admin_bulk_enable'), ENT_QUOTES, 'UTF-8'); ?>
+            </button>
+            <button type="button" class="blc-btn blc-btn--delete blc-bulk-toggle__btn" data-bulk-enabled="0">
+                <?php echo htmlspecialchars($plugin->t('admin_bulk_disable'), ENT_QUOTES, 'UTF-8'); ?>
+            </button>
+        </div>
+        </div>
+        <p class="blc-setting__help blc-bulk-toggle__help"><?php echo htmlspecialchars($plugin->t('admin_bulk_help'), ENT_QUOTES, 'UTF-8'); ?></p>
         <div class="blc-pages-table">
             <?php foreach ($allBluditPages as $bp): ?>
             <?php $isEnabled = $plugin->isCommentsEnabled($bp['key']); ?>
