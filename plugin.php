@@ -21,6 +21,9 @@ class pluginComments extends Plugin {
     private const ADMIN_PER_PAGE_OPTIONS = [5, 10, 20, 50, 100];
     private const ADMIN_PER_PAGE_DEFAULT = 10;
 
+    /** Longueur maximale du format de date personnalise (syntaxe PHP date()). */
+    private const DATE_FORMAT_MAX_LENGTH = 50;
+
     /** @var array<string, array>|null Index cle nettoyee => page Bludit (cache par requete). */
     private ?array $storageKeyIndex = null;
 
@@ -302,7 +305,7 @@ class pluginComments extends Plugin {
 
     private function syncRuntimeSettingsFromAdminPost(): void
     {
-        $settingsKeys = ['requireApproval', 'commentsPerPage', 'minCommentLength', 'maxCommentLength', 'rateLimitSeconds', 'commentOrder', 'altchaAlgorithm', 'adminPerPage'];
+        $settingsKeys = ['requireApproval', 'commentsPerPage', 'minCommentLength', 'maxCommentLength', 'rateLimitSeconds', 'commentOrder', 'altchaAlgorithm', 'adminPerPage', 'dateFormat'];
         $hasSettingsPost = false;
         foreach ($settingsKeys as $k) {
             if (array_key_exists($k, $_POST)) {
@@ -330,6 +333,7 @@ class pluginComments extends Plugin {
             $rawAlgo = isset($_POST['altchaAlgorithm']) ? strtoupper((string) $_POST['altchaAlgorithm']) : 'SHA-256';
             $current['altchaAlgorithm'] = in_array($rawAlgo, ['SHA-256', 'SHA-384', 'SHA-512'], true) ? $rawAlgo : 'SHA-256';
             $current['adminPerPage'] = $this->normalizeAdminPerPage((int) ($_POST['adminPerPage'] ?? self::ADMIN_PER_PAGE_DEFAULT));
+            $current['dateFormat'] = $this->normalizeDateFormat((string) ($_POST['dateFormat'] ?? ''));
 
             return $oldRate !== null && $oldRate !== (int) $current['rateLimitSeconds'];
         });
@@ -345,6 +349,41 @@ class pluginComments extends Plugin {
     private function normalizeAdminPerPage(int $value): int
     {
         return in_array($value, self::ADMIN_PER_PAGE_OPTIONS, true) ? $value : self::ADMIN_PER_PAGE_DEFAULT;
+    }
+
+    /** Format de date : sans caracteres de controle, longueur bornee ; vide = format par defaut. */
+    private function normalizeDateFormat(string $format): string
+    {
+        $format = preg_replace('/[\x00-\x1F\x7F]/u', '', $format);
+        if (!is_string($format)) {
+            return ''; // UTF-8 invalide
+        }
+        return trim($this->safeSubstr(trim($format), 0, self::DATE_FORMAT_MAX_LENGTH));
+    }
+
+    /**
+     * Date d'un commentaire pour l'affichage front (texte brut, a echapper).
+     * Format personnalise : syntaxe PHP date(), noms de mois et de jours
+     * traduits par Bludit. Format vide : affichage historique (29/04/2026 a 11h51).
+     */
+    public function formatCommentDate(string $date): string
+    {
+        $ts = strtotime($date);
+        if ($ts === false) {
+            return $date;
+        }
+
+        $format = $this->normalizeDateFormat($this->getStringSetting('dateFormat', ''));
+        if ($format === '') {
+            return date('d/m/Y', $ts) . ' ' . $this->t('front_date_separator') . ' ' . date('H\hi', $ts);
+        }
+
+        $output = date($format, $ts);
+        global $L;
+        if (isset($L) && is_object($L) && class_exists('Date') && method_exists('Date', 'translate')) {
+            $output = Date::translate($output);
+        }
+        return $output;
     }
 
     private function rateLimitsFile(): string
@@ -382,6 +421,7 @@ class pluginComments extends Plugin {
             'smtpFromEmail'    => '',
             'smtpFromName'     => '',
             'checkForUpdates'  => 0,
+            'dateFormat'       => '',
         ];
 
         // Créer le répertoire de données
@@ -2160,6 +2200,8 @@ class pluginComments extends Plugin {
             $altchaAlgorithm = 'SHA-256';
         }
 
+        $dateFormat        = $this->normalizeDateFormat($this->getStringSetting('dateFormat', ''));
+        $dateFormatPreview = $this->formatCommentDate(date('Y-m-d H:i:s'));
         $adminPerPage        = $this->normalizeAdminPerPage($this->getIntSetting('adminPerPage', self::ADMIN_PER_PAGE_DEFAULT));
         $adminPerPageOptions = self::ADMIN_PER_PAGE_OPTIONS;
 

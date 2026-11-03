@@ -371,6 +371,21 @@
             </div>
 
             <div class="blc-setting">
+                <label class="blc-setting__label" for="s-date-format">
+                    <?php echo htmlspecialchars($plugin->t('setting_date_format'), ENT_QUOTES, 'UTF-8'); ?>
+                </label>
+                <input type="text"
+                       id="s-date-format"
+                       name="dateFormat"
+                       value="<?php echo htmlspecialchars($dateFormat, ENT_QUOTES, 'UTF-8'); ?>"
+                       maxlength="50"
+                       placeholder="j. n. Y G:i"
+                       autocomplete="off">
+                <p class="blc-setting__help"><?php echo htmlspecialchars($plugin->t('setting_date_format_help'), ENT_QUOTES, 'UTF-8'); ?></p>
+                <p class="blc-setting__help"><?php echo htmlspecialchars($plugin->t('setting_date_format_preview', ['preview' => $dateFormatPreview]), ENT_QUOTES, 'UTF-8'); ?></p>
+            </div>
+
+            <div class="blc-setting">
                 <label class="blc-setting__label" for="s-admin-per-page">
                     <?php echo htmlspecialchars($plugin->t('setting_admin_per_page'), ENT_QUOTES, 'UTF-8'); ?>
                 </label>

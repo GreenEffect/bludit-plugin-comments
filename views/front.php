@@ -37,10 +37,7 @@
                 </span>
                 <time class="blc-front__date"
                       datetime="<?php echo htmlspecialchars($comment['date'], ENT_QUOTES, 'UTF-8'); ?>">
-                    <?php
-                        $ts = strtotime($comment['date']);
-                        echo date('d/m/Y', $ts) . ' ' . $plugin->t('front_date_separator') . ' ' . date('H\hi', $ts);
-                    ?>
+                    <?php echo htmlspecialchars($plugin->formatCommentDate((string) $comment['date']), ENT_QUOTES, 'UTF-8'); ?>
                 </time>
             </header>
             <div class="blc-front__content">
