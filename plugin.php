@@ -1791,6 +1791,12 @@ class pluginComments extends Plugin {
     //  HELPER — PAGES BLUDIT
     // ──────────────────────────────────────────────
 
+    /** Cle des sauvegardes automatiques Bludit : "autosave-" suivi de l'UUID (32 hex) de la page. */
+    private function isAutosaveKey(string $key): bool
+    {
+        return preg_match('/^autosave-[0-9a-f]{32}$/', $key) === 1;
+    }
+
     public function getBluditPages(): array
     {
         $result = [];
@@ -1799,10 +1805,17 @@ class pluginComments extends Plugin {
         try {
             if (isset($pages) && is_object($pages) && isset($pages->db)) {
                 foreach ($pages->db as $key => $data) {
-                    if (!empty($data['type']) && $data['type'] === 'static') {
+                    $type = (string) ($data['type'] ?? '');
+                    if ($type === 'static') {
                         continue; // Skip static pages if desired
                     }
+                    // Sauvegardes automatiques de l'editeur : reperees par leur type,
+                    // independant de la langue (le suffixe du titre est traduit).
+                    if ($type === 'autosave' || $this->isAutosaveKey((string) $key)) {
+                        continue;
+                    }
                     $title = (string) ($data['title'] ?? $key);
+                    // Repli sur le titre (anciennes donnees sans type autosave).
                     $titleLower = $this->safeToLower($title);
                     if (
                         $this->safePos($titleLower, '[sauvegarde automatique]') !== false
@@ -1827,7 +1840,7 @@ class pluginComments extends Plugin {
                 if ($dir === '.' || $dir === '..') {
                     continue;
                 }
-                if (is_dir($pagesPath . $dir)) {
+                if (is_dir($pagesPath . $dir) && !$this->isAutosaveKey($dir)) {
                     $result[$dir] = ['key' => $dir, 'title' => $dir];
                 }
             }
