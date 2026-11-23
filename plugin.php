@@ -420,6 +420,7 @@ class pluginComments extends Plugin {
             'smtpPassword'     => '',
             'smtpFromEmail'    => '',
             'smtpFromName'     => '',
+            'adminNotifyEmail' => '',
             'checkForUpdates'  => 0,
             'dateFormat'       => '',
         ];
@@ -932,6 +933,8 @@ class pluginComments extends Plugin {
             $list[] = $comment;
             $this->saveComments($pageKey, $list, $status);
         });
+
+        $this->notifyAdminOfNewComment($pageKey, $comment, $requireApproval);
 
         $msg = $requireApproval
             ? $this->t('flash_comment_pending')
@@ -1579,12 +1582,7 @@ class pluginComments extends Plugin {
         $bluditPage = $this->findBluditPageByStorageKey($pageKey, $allPages);
         $pageTitle = isset($bluditPage['title']) ? (string) $bluditPage['title'] : (string) $pageKey;
         $author = trim((string) ($newComment['author'] ?? ''));
-        $content = trim((string) ($newComment['content'] ?? ''));
-        // preg_replace renvoie null sur un UTF-8 invalide : on garde alors le texte brut.
-        $content = preg_replace('/\s+/u', ' ', $content) ?? $content;
-        if ($this->safeLength($content) > 220) {
-            $content = rtrim($this->safeSubstr($content, 0, 217)) . '...';
-        }
+        $content = $this->notificationExcerpt((string) ($newComment['content'] ?? ''));
 
         $subject = $this->t('notification_new_comment_subject', ['page' => $pageTitle]);
         $body = $this->t('notification_new_comment_body', [
@@ -1597,6 +1595,60 @@ class pluginComments extends Plugin {
             $recipientDebug = '';
             $this->sendSmtpMail($smtp, $recipientEmail, $subject, $body, $recipientDebug);
         }
+    }
+
+    /** Extrait d'un commentaire pour les e-mails : espaces normalises, 220 caracteres max. */
+    private function notificationExcerpt(string $content): string
+    {
+        $content = trim($content);
+        // preg_replace renvoie null sur un UTF-8 invalide : on garde alors le texte brut.
+        $content = preg_replace('/\s+/u', ' ', $content) ?? $content;
+        if ($this->safeLength($content) > 220) {
+            $content = rtrim($this->safeSubstr($content, 0, 217)) . '...';
+        }
+        return $content;
+    }
+
+    /**
+     * Previent l'administrateur (adresse du reglage adminNotifyEmail) d'un nouveau
+     * commentaire, en attente ou publie. Reglages lus sur le disque : appele depuis
+     * init(), ou $this->db n'est pas encore fiable (comme pour le SMTP).
+     */
+    private function notifyAdminOfNewComment(string $pageKey, array $comment, bool $pending): void
+    {
+        $db = $this->loadPluginDbFromDisk();
+        $recipient = $this->normalizeEmail($this->decodeStoredValue((string) ($db['adminNotifyEmail'] ?? '')));
+        if ($recipient === '') {
+            return;
+        }
+
+        $smtp = $this->getSmtpSettingsFromConfig();
+        if (!$this->canSendSmtpNotification($smtp)) {
+            return;
+        }
+
+        $bluditPage = $this->findBluditPageByStorageKey($pageKey, $this->getBluditPages());
+        $pageTitle  = isset($bluditPage['title']) ? (string) $bluditPage['title'] : $pageKey;
+        $author     = trim((string) ($comment['author'] ?? ''));
+        $status     = $pending
+            ? $this->t('notification_admin_status_pending')
+            : $this->t('notification_admin_status_published');
+        // URL absolue issue de l'adresse du site configuree dans Bludit
+        // (jamais de l'en-tete Host de la requete, falsifiable par le visiteur).
+        $moderationUrl = (defined('DOMAIN_ADMIN') ? DOMAIN_ADMIN : HTML_PATH_ADMIN_ROOT)
+            . 'configure-plugin/' . $this->className();
+
+        $subject = $this->t('notification_admin_subject', ['page' => $pageTitle, 'status' => $status]);
+        $body = $this->t('notification_admin_body', [
+            'page'    => $pageTitle,
+            'status'  => $status,
+            'author'  => $author !== '' ? $author : $this->t('notification_author_fallback'),
+            'content' => $this->notificationExcerpt((string) ($comment['content'] ?? '')),
+            'url'     => $moderationUrl,
+        ]);
+
+        $debug = '';
+        $this->sendSmtpMail($smtp, $recipient, $subject, $body, $debug);
     }
 
     private function smtpReadResponse($socket): array
@@ -2203,6 +2255,7 @@ class pluginComments extends Plugin {
         $smtpPassword     = (string) $this->getValue('smtpPassword', false);
         $smtpFromEmail    = (string) $this->getValue('smtpFromEmail', false);
         $smtpFromName     = (string) $this->getValue('smtpFromName', false);
+        $adminNotifyEmail = (string) $this->getValue('adminNotifyEmail', false);
         $checkForUpdates  = (bool)   $this->getValue('checkForUpdates');
         $commentOrder     = $this->getStringSetting('commentOrder', 'desc');
         if (!in_array($commentOrder, ['asc', 'desc'], true)) {

@@ -533,6 +533,19 @@
             </div>
 
             <div class="blc-setting blc-setting--smtp" <?php echo $smtpEnabled ? '' : 'style="display:none;"'; ?>>
+                <label class="blc-setting__label" for="s-admin-notify-email">
+                    <?php echo htmlspecialchars($plugin->t('setting_admin_notify_email'), ENT_QUOTES, 'UTF-8'); ?>
+                </label>
+                <input type="email"
+                       id="s-admin-notify-email"
+                       name="adminNotifyEmail"
+                       value="<?php echo htmlspecialchars($adminNotifyEmail, ENT_QUOTES, 'UTF-8'); ?>"
+                       maxlength="255"
+                       placeholder="admin@example.com">
+                <p class="blc-setting__help"><?php echo htmlspecialchars($plugin->t('setting_admin_notify_email_help'), ENT_QUOTES, 'UTF-8'); ?></p>
+            </div>
+
+            <div class="blc-setting blc-setting--smtp" <?php echo $smtpEnabled ? '' : 'style="display:none;"'; ?>>
                 <button type="button" id="blc-smtp-test-btn" class="blc-btn blc-btn--approve btn-w100">
                     <?php echo htmlspecialchars($plugin->t('setting_smtp_test_button'), ENT_QUOTES, 'UTF-8'); ?>
                 </button>
