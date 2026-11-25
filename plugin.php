@@ -438,6 +438,12 @@ class pluginComments extends Plugin {
             exit;
         }
 
+        // ── Desabonnement (lien des e-mails de notification) ─────────
+        if (isset($_GET['blc_unsubscribe'])) {
+            $this->handleUnsubscribeRequest();
+            exit;
+        }
+
         // ── Soumission commentaire (front) ─────────
         if (!empty($_POST['bl_comment_submit'])) {
             $this->processCommentSubmission();
@@ -1468,7 +1474,7 @@ class pluginComments extends Plugin {
         return true;
     }
 
-    private function sendSmtpMail(array $smtp, string $toEmail, string $subject, string $body, ?string &$debug = null): bool
+    private function sendSmtpMail(array $smtp, string $toEmail, string $subject, string $body, ?string &$debug = null, array $extraHeaders = []): bool
     {
         $debug = '';
         $recipient = $this->normalizeEmail($toEmail);
@@ -1526,6 +1532,10 @@ class pluginComments extends Plugin {
             'Content-Type: text/plain; charset=UTF-8',
             'Content-Transfer-Encoding: 8bit',
         ];
+        foreach ($extraHeaders as $name => $value) {
+            // Valeurs generees par le plugin ; retours a la ligne retires par precaution.
+            $headers[] = $name . ': ' . str_replace(["\r", "\n"], '', (string) $value);
+        }
 
         $bodyNormalized = str_replace(["\r\n", "\r"], "\n", $body);
         $bodyNormalized = str_replace("\n", "\r\n", $bodyNormalized);
@@ -1592,9 +1602,158 @@ class pluginComments extends Plugin {
         ]);
 
         foreach (array_keys($recipients) as $recipientEmail) {
+            $personalBody = $body;
+            $extraHeaders = [];
+            $unsubscribeUrl = $this->buildUnsubscribeUrl($pageKey, $recipientEmail);
+            if ($unsubscribeUrl !== '') {
+                $personalBody .= "\n\n-- \n" . $this->t('notification_unsubscribe_line', ['url' => $unsubscribeUrl]);
+                // Bouton « Se desabonner » natif des messageries (RFC 2369 / RFC 8058).
+                $extraHeaders = [
+                    'List-Unsubscribe'      => '<' . $unsubscribeUrl . '>',
+                    'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click',
+                ];
+            }
             $recipientDebug = '';
-            $this->sendSmtpMail($smtp, $recipientEmail, $subject, $body, $recipientDebug);
+            $this->sendSmtpMail($smtp, $recipientEmail, $subject, $personalBody, $recipientDebug, $extraHeaders);
         }
+    }
+
+    // ──────────────────────────────────────────────
+    //  DÉSABONNEMENT DES NOTIFICATIONS
+    // ──────────────────────────────────────────────
+
+    /**
+     * Cle dediee aux liens de desabonnement, derivee du secret ALTCHA persiste.
+     * Vide si aucun secret n'est enregistre (lien alors non propose).
+     */
+    private function unsubscribeKey(): string
+    {
+        $db = $this->loadPluginDbFromDisk();
+        $secret = trim((string) ($db['altchaSecret'] ?? ''));
+        return $secret === '' ? '' : hash_hmac('sha256', 'bl-plugin-comments/unsubscribe', $secret);
+    }
+
+    /** Jeton d'un abonnement (page + e-mail) : l'adresse n'apparait pas dans le lien. */
+    private function unsubscribeToken(string $key, string $pageKey, string $email): string
+    {
+        return hash_hmac('sha256', $pageKey . '|' . $email, $key);
+    }
+
+    /** Lien absolu, base sur l'adresse du site configuree dans Bludit (jamais l'en-tete Host). */
+    private function buildUnsubscribeUrl(string $pageKey, string $email): string
+    {
+        $key = $this->unsubscribeKey();
+        if ($key === '' || !defined('DOMAIN_BASE')) {
+            return '';
+        }
+        return DOMAIN_BASE . '?blc_unsubscribe=' . rawurlencode($pageKey)
+            . '&t=' . $this->unsubscribeToken($key, $pageKey, $this->normalizeEmail($email));
+    }
+
+    /**
+     * Adresse abonnee de la page correspondant au jeton, ou '' si aucune
+     * (lien invalide, ou abonnement deja arrete).
+     */
+    private function findSubscribedEmailByToken(string $pageKey, string $token): string
+    {
+        $key = $this->unsubscribeKey();
+        if ($key === '' || !preg_match('/^[0-9a-f]{64}$/', $token)) {
+            return '';
+        }
+        foreach (['approved', 'pending'] as $status) {
+            foreach ($this->loadComments($pageKey, $status) as $c) {
+                $email = $this->normalizeEmail((string) ($c['email'] ?? ''));
+                if ($email !== '' && !empty($c['notify'])
+                    && hash_equals($this->unsubscribeToken($key, $pageKey, $email), $token)) {
+                    return $email;
+                }
+            }
+        }
+        return '';
+    }
+
+    /** Arrete l'abonnement de cette adresse sur la page (commentaires publies et en attente). */
+    private function disableNotifyForEmail(string $pageKey, string $email): void
+    {
+        $this->withPageLock($pageKey, function () use ($pageKey, $email) {
+            foreach (['approved', 'pending'] as $status) {
+                $comments = $this->loadComments($pageKey, $status);
+                $changed  = false;
+                foreach ($comments as $i => $c) {
+                    if (!empty($c['notify']) && $this->normalizeEmail((string) ($c['email'] ?? '')) === $email) {
+                        $comments[$i]['notify'] = 0;
+                        $changed = true;
+                    }
+                }
+                if ($changed) {
+                    $this->saveComments($pageKey, $comments, $status);
+                }
+            }
+        });
+    }
+
+    /**
+     * GET : page de confirmation (les filtres des messageries ouvrent les liens
+     * automatiquement, un simple clic ne doit donc pas desabonner).
+     * POST : desabonnement, depuis le bouton de confirmation ou le bouton
+     * natif de la messagerie (List-Unsubscribe=One-Click, RFC 8058).
+     */
+    private function handleUnsubscribeRequest(): void
+    {
+        $pageKey = $this->cleanKey((string) $_GET['blc_unsubscribe']);
+        $token   = (string) ($_GET['t'] ?? '');
+        $email   = '';
+        // Ne jamais creer de dossier pour une cle inconnue.
+        if ($pageKey !== '' && is_dir($this->pageDir($pageKey))) {
+            $email = $this->findSubscribedEmailByToken($pageKey, $token);
+        }
+
+        $bluditPage = $this->findBluditPageByStorageKey($pageKey, $this->getBluditPages());
+        $pageTitle  = isset($bluditPage['title']) ? (string) $bluditPage['title'] : $pageKey;
+
+        if ($email === '') {
+            http_response_code(404);
+            $this->renderUnsubscribePage('invalid', $pageTitle);
+            return;
+        }
+
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            $this->disableNotifyForEmail($pageKey, $email);
+            $this->renderUnsubscribePage('done', $pageTitle);
+            return;
+        }
+
+        $this->renderUnsubscribePage('confirm', $pageTitle);
+    }
+
+    private function renderUnsubscribePage(string $state, string $pageTitle): void
+    {
+        $e = function (string $v): string {
+            return htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+        };
+        $titles = ['confirm' => 'unsubscribe_confirm_title', 'done' => 'unsubscribe_success_title', 'invalid' => 'unsubscribe_invalid_title'];
+        $bodies = ['confirm' => 'unsubscribe_confirm_body', 'done' => 'unsubscribe_success_body', 'invalid' => 'unsubscribe_invalid_body'];
+        $title  = $this->t($titles[$state]);
+        $body   = $this->t($bodies[$state], ['page' => $pageTitle]);
+        $home   = defined('DOMAIN_BASE') ? DOMAIN_BASE : '/';
+        $lang   = substr($this->currentLocale(), 0, 2);
+
+        header('Content-Type: text/html; charset=UTF-8');
+        header('Cache-Control: no-store');
+        header('X-Robots-Tag: noindex, nofollow');
+        header('Referrer-Policy: no-referrer');
+
+        echo '<!DOCTYPE html><html lang="' . $e($lang) . '"><head><meta charset="UTF-8">'
+            . '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            . '<meta name="robots" content="noindex, nofollow"><title>' . $e($title) . '</title>'
+            . '<style>body{font-family:system-ui,sans-serif;max-width:34rem;margin:4rem auto;padding:0 1rem;color:#1f2937;line-height:1.5;text-align:center}'
+            . 'button{font:inherit;padding:.6rem 1.2rem;border:0;border-radius:6px;background:#4f6ef7;color:#fff;cursor:pointer}a{color:#4f6ef7}</style>'
+            . '</head><body><h1>' . $e($title) . '</h1><p>' . $e($body) . '</p>';
+        if ($state === 'confirm') {
+            // Envoi vers la meme URL (page + jeton dans la query string).
+            echo '<form method="post"><button type="submit">' . $e($this->t('unsubscribe_confirm_button')) . '</button></form>';
+        }
+        echo '<p><a href="' . $e($home) . '">' . $e($this->t('unsubscribe_back_link')) . '</a></p></body></html>';
     }
 
     /** Extrait d'un commentaire pour les e-mails : espaces normalises, 220 caracteres max. */
