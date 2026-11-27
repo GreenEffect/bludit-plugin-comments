@@ -934,13 +934,22 @@ class pluginComments extends Plugin {
         ];
 
         // Sous verrou : deux soumissions simultanees ne s'ecrasent pas.
-        $this->withPageLock($pageKey, function () use ($pageKey, $status, $comment) {
+        // Retourne la liste avant ajout (abonnes a prevenir si publication directe).
+        $listBefore = $this->withPageLock($pageKey, function () use ($pageKey, $status, $comment) {
             $list   = $this->loadComments($pageKey, $status);
+            $before = $list;
             $list[] = $comment;
             $this->saveComments($pageKey, $list, $status);
+            return $before;
         });
 
         $this->notifyAdminOfNewComment($pageKey, $comment, $requireApproval);
+
+        // Sans moderation, le commentaire est publie tout de suite : les abonnes
+        // sont prevenus maintenant (avec moderation, ils le sont a l'approbation).
+        if (!$requireApproval && is_array($listBefore)) {
+            $this->notifyPreviousCommenters($pageKey, $comment, $listBefore);
+        }
 
         $msg = $requireApproval
             ? $this->t('flash_comment_pending')
