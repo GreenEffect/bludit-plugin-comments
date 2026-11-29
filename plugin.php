@@ -1623,7 +1623,9 @@ class pluginComments extends Plugin {
                 ];
             }
             $recipientDebug = '';
-            $this->sendSmtpMail($smtp, $recipientEmail, $subject, $personalBody, $recipientDebug, $extraHeaders);
+            if (!$this->sendSmtpMail($smtp, $recipientEmail, $subject, $personalBody, $recipientDebug, $extraHeaders)) {
+                $this->logNotificationFailure('subscriber', $recipientDebug);
+            }
         }
     }
 
@@ -1816,7 +1818,20 @@ class pluginComments extends Plugin {
         ]);
 
         $debug = '';
-        $this->sendSmtpMail($smtp, $recipient, $subject, $body, $debug);
+        if (!$this->sendSmtpMail($smtp, $recipient, $subject, $body, $debug)) {
+            $this->logNotificationFailure('administrator', $debug);
+        }
+    }
+
+    /**
+     * Trace un echec d'envoi dans le journal PHP du serveur, sans l'adresse du
+     * destinataire (donnee personnelle) : type d'alerte et reponse SMTP seulement.
+     */
+    private function logNotificationFailure(string $kind, string $debug): void
+    {
+        $detail = preg_replace('/\s+/', ' ', trim($debug)) ?? '';
+        error_log('bl-plugin-comments: ' . $kind . ' notification email not sent: '
+            . ($detail !== '' ? $detail : 'unknown SMTP error'));
     }
 
     private function smtpReadResponse($socket): array

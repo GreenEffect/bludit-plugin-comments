@@ -60,6 +60,7 @@
         "setting_smtp_username": "Nom d'utilisateur SMTP",
         "setting_smtp_password": "Mot de passe SMTP",
         "setting_smtp_from_email": "Email expéditeur",
+        "setting_smtp_from_email_help": "La plupart des fournisseurs exigent l'adresse du compte SMTP (identifiant) : une autre adresse peut être refusée ou classée en indésirable.",
         "setting_smtp_from_name": "Nom expéditeur",
         "setting_admin_notify_email": "E-mail de l'administrateur à prévenir",
         "setting_admin_notify_email_help": "Reçoit un e-mail à chaque nouveau commentaire, en attente ou publié. Laisser vide pour ne pas être prévenu.",

@@ -60,6 +60,7 @@
         "setting_smtp_username": "SMTP username",
         "setting_smtp_password": "SMTP password",
         "setting_smtp_from_email": "Sender email",
+        "setting_smtp_from_email_help": "Most providers require the address of the SMTP account (username): another address may be rejected or marked as spam.",
         "setting_smtp_from_name": "Sender name",
         "setting_admin_notify_email": "Administrator notification email",
         "setting_admin_notify_email_help": "Receives an email for every new comment, awaiting approval or published. Leave empty to disable.",

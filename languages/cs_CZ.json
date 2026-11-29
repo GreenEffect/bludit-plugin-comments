@@ -59,6 +59,7 @@
         "setting_smtp_username": "SMTP uživatel",
         "setting_smtp_password": "SMTP heslo",
         "setting_smtp_from_email": "E-mail odesílatele",
+        "setting_smtp_from_email_help": "Většina poskytovatelů vyžaduje adresu účtu SMTP (uživatelské jméno): jiná adresa může být odmítnuta nebo označena jako spam.",
         "setting_smtp_from_name": "Jméno odesílatele",
         "setting_admin_notify_email": "E-mail administrátora pro upozornění",
         "setting_admin_notify_email_help": "Při každém novém komentáři, čekajícím na schválení nebo zveřejněném, přijde e-mail. Ponechte prázdné pro vypnutí.",

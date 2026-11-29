@@ -518,6 +518,7 @@
                        value="<?php echo htmlspecialchars($smtpFromEmail, ENT_QUOTES, 'UTF-8'); ?>"
                        maxlength="255"
                        placeholder="noreply@example.com">
+                <p class="blc-setting__help"><?php echo htmlspecialchars($plugin->t('setting_smtp_from_email_help'), ENT_QUOTES, 'UTF-8'); ?></p>
             </div>
 
             <div class="blc-setting blc-setting--smtp" <?php echo $smtpEnabled ? '' : 'style="display:none;"'; ?>>
