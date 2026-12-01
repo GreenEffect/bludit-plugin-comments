@@ -104,9 +104,9 @@
                 <label for="blc-content">
                     <?php echo htmlspecialchars($plugin->t('front_label_comment'), ENT_QUOTES, 'UTF-8'); ?> <span class="blc-required" aria-hidden="true">*</span>
                     <span class="blc-md-hint" title="<?php echo htmlspecialchars($plugin->t('front_markdown_hint_title'), ENT_QUOTES, 'UTF-8'); ?>">
-                        <code>**gras**</code> &nbsp;
-                        <code>*italique*</code> &nbsp;
-                        <code>`code`</code>
+                        <code>**<?php echo htmlspecialchars($plugin->t('front_markdown_bold'), ENT_QUOTES, 'UTF-8'); ?>**</code> &nbsp;
+                        <code>*<?php echo htmlspecialchars($plugin->t('front_markdown_italic'), ENT_QUOTES, 'UTF-8'); ?>*</code> &nbsp;
+                        <code>`<?php echo htmlspecialchars($plugin->t('front_markdown_code'), ENT_QUOTES, 'UTF-8'); ?>`</code>
                     </span>
                 </label>
                 <textarea id="blc-content"
