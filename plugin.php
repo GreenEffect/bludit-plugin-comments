@@ -1022,6 +1022,35 @@ class pluginComments extends Plugin {
         return $map[$altchaAlgorithm] ?? 'sha256';
     }
 
+    /** Textes du widget ALTCHA (cle widget => cle de traduction), passes via son attribut strings. */
+    private const ALTCHA_WIDGET_STRINGS = [
+        'ariaLinkLabel' => 'altcha_aria_link_label',
+        'enterCode' => 'altcha_enter_code',
+        'enterCodeAria' => 'altcha_enter_code_aria',
+        'error' => 'altcha_error',
+        'expired' => 'altcha_expired',
+        'getAudioChallenge' => 'altcha_get_audio_challenge',
+        'label' => 'altcha_label',
+        'loading' => 'altcha_loading',
+        'reload' => 'altcha_reload',
+        'verify' => 'altcha_verify',
+        'verificationRequired' => 'altcha_verification_required',
+        'verified' => 'altcha_verified',
+        'verifying' => 'altcha_verifying',
+        'waitAlert' => 'altcha_wait_alert',
+    ];
+
+    /** JSON des textes traduits du widget ALTCHA (attribut strings), sans modifier le script fourni. */
+    public function altchaStringsJson(): string
+    {
+        $strings = [];
+        foreach (self::ALTCHA_WIDGET_STRINGS as $widgetKey => $translationKey) {
+            $strings[$widgetKey] = $this->t($translationKey);
+        }
+        $json = json_encode($strings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        return is_string($json) ? $json : '{}';
+    }
+
     private function outputAltchaChallenge(): void
     {
         $secret    = $this->getAltchaSecret();

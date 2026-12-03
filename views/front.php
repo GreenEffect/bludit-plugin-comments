@@ -128,6 +128,7 @@
                     id="blc-altcha"
                     challengeurl="<?php echo htmlspecialchars($pageUrl, ENT_QUOTES, 'UTF-8'); ?>?blc_altcha=challenge&page_key=<?php echo urlencode($pageKey); ?>"
                     hidefooter
+                    strings="<?php echo htmlspecialchars($plugin->altchaStringsJson(), ENT_QUOTES, 'UTF-8'); ?>"
                 ></altcha-widget>
             </div>
 
