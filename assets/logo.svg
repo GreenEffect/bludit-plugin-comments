@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Bludit Plugin Comments</title>
+  <desc id="desc">Logo bleu nuit pour le plugin Comments de Bludit, avec bulles de discussion et lettrage blanc.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123f68"/>
+      <stop offset="1" stop-color="#061b33"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#67d1ff"/>
+      <stop offset="1" stop-color="#168bd0"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="10" dy="16" stdDeviation="13" flood-color="#00101f" flood-opacity=".38"/>
+    </filter>
+  </defs>
+
+  <rect x="28" y="28" width="968" height="968" rx="150" fill="url(#bg)"/>
+  <rect x="29" y="29" width="966" height="966" rx="149" fill="none" stroke="#4a7597" stroke-opacity=".45" stroke-width="2"/>
+
+  <!-- Bludit-inspired mark -->
+  <g fill="none" stroke="#fff" stroke-width="27" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M142 282 L178 224 L188 151 Q192 126 213 144 L270 196 L316 207 Q359 222 381 262 L405 309 L365 342 L306 354 L278 402 L228 383 L184 354 Z"/>
+    <path d="M303 207 L334 171 Q350 157 357 182 L365 244"/>
+  </g>
+  <circle cx="323" cy="279" r="11" fill="#fff"/>
+  <text x="430" y="319" fill="#fff" font-family="Inter, Arial, Helvetica, sans-serif" font-size="154" font-weight="750" letter-spacing="-8">Bludit</text>
+
+  <g fill="#62c9ff">
+    <rect x="432" y="366" width="66" height="8" rx="4"/>
+    <rect x="786" y="366" width="66" height="8" rx="4"/>
+  </g>
+  <text x="660" y="392" text-anchor="middle" fill="#62c9ff" font-family="Inter, Arial, Helvetica, sans-serif" font-size="45" font-weight="700" letter-spacing="12">PLUGIN</text>
+
+  <!-- Conversation bubbles -->
+  <g filter="url(#shadow)">
+    <path d="M190 485 Q190 430 247 430 H574 Q631 430 631 487 V591 Q631 648 574 648 H357 L288 704 Q270 718 275 692 L289 646 Q190 634 190 575 Z" fill="#fff"/>
+    <path d="M555 565 H729 Q790 565 790 626 V694 Q790 754 730 754 H676 L635 791 Q619 805 621 781 L625 752 H606 Q555 752 555 700 Z" fill="url(#blue)"/>
+  </g>
+  <g fill="#0a2b49">
+    <circle cx="324" cy="539" r="20"/>
+    <circle cx="410" cy="539" r="20"/>
+    <circle cx="496" cy="539" r="20"/>
+  </g>
+
+  <text x="512" y="900" text-anchor="middle" fill="#fff" font-family="Inter, Arial, Helvetica, sans-serif" font-size="116" font-weight="750" letter-spacing="-5">Comments</text>
+</svg>

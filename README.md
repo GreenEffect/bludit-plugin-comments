@@ -1,82 +1,108 @@
+<p align="center"><img src="assets/logo.svg" alt="Bludit Plugin Comments logo" width="200"></p>
+
 # Bludit Plugin Comments
 
-![Version](https://img.shields.io/badge/version-1.3.1-blue)
+**English** | [Français](README.fr.md)
+
+![Version](https://img.shields.io/badge/version-1.4.1-blue)
 ![Bludit](https://img.shields.io/badge/Bludit-3.x-5b32a3)
 ![License](https://img.shields.io/badge/license-CC%20BY--SA%204.0-lightgrey)
 
-FR: Plugin de commentaires pour Bludit 3.x avec moderation, anti-spam ALTCHA, protection CSRF, validation de longueur, moderation, pagination, notifications email et ordre de tri configurable.
+A self-hosted comment system for [Bludit](https://www.bludit.com) 3.x. Comments are stored as JSON files: no database and no third-party service. It includes moderation, ALTCHA anti-spam, CSRF protection and email notifications.
 
-EN: Comment plugin for Bludit 3.x with ALTCHA anti-spam, CSRF protection, length validation, moderation, pagination, email notifications, and configurable comment ordering.
+![Comment form on a page](screenshot.png)
 
-![Capture d'écran de l'application](screenshot.png)
+## Features
 
-## FR - Fonctionnalites
+**On the site**
 
-- Activation/desactivation des commentaires par page (configuration plugin ou editeur de page).
-- Moderation des commentaires (en attente, publication, suppression, purge).
-- Protection CSRF pour le formulaire front.
-- Verification anti-spam avec ALTCHA avec selection d'algorithmes (SHA-256, SHA-384, SHA-512).
-- Limitation de frequence configurable (`Delai entre deux commentaires (secondes)`).
-- Pagination front configurable (`Commentaires affiches par page`).
-- **Ordre d'affichage des commentaires configurable** (ascendant/descendant).
-- **Notifications email** pour les reponses aux commentaires (optionnel).
-- **Badge unread** affichant le nombre de commentaires en attente de moderation.
-- **Alerte de mise a jour disponible** dans les parametres.
-- Stockage JSON dans `bl-content/databases/bl-plugin-comments/`.
+- Comment form with name, comment and an optional email address to be notified of follow-up comments.
+- Light Markdown: `**bold**`, `*italic*`, `` `code` ``, `[link](https://…)`.
+- ALTCHA proof-of-work anti-spam (no captcha to solve). Challenges expire and can only be used once.
+- CSRF protection, per-IP rate limiting, and minimum/maximum comment length.
+- Pagination, display order (newest or oldest first) and a configurable date format.
+- Interface available in English, French and Czech, based on the site language.
 
-## EN - Features
+**In the administration**
 
-- Enable/disable comments per page (plugin settings or page editor).
-- Comment moderation workflow (pending, approve, delete, clear).
-- CSRF protection for front-end submission.
-- ALTCHA anti-spam verification with algorithm selection (SHA-256, SHA-384, SHA-512).
-- Configurable rate limiting (`Delay between two comments (seconds)`).
-- Configurable front pagination (`Comments displayed per page`).
-- **Configurable comment ordering** (ascending/descending).
-- **Email notifications** for comment replies (optional).
-- **Unread badge** showing pending comment count.
-- **Update availability alert** in settings.
-- JSON file-based storage in `bl-content/databases/bl-plugin-comments/`.
+- Moderation tab: publish or delete comments, delete all pending comments, clear a page.
+- Pages tab: enable or disable comments per page, search pages, and enable or disable all filtered pages at once.
+- Per-page toggle also available in the page editor (*Custom* tab).
+- Pending comments count in the sidebar.
+- Configurable number of items per page in both tabs.
+- Optional update check (once a day).
 
-## FR - Installation
+![Moderation tab](assets/screenshots/moderation.png)
 
-1. Copier le dossier du plugin dans `bl-plugins/bl-plugin-comments/`.
-2. Activer le plugin depuis l'administration Bludit.
-3. Ouvrir la page de configuration du plugin pour ajuster les reglages.
+![Pages tab](assets/screenshots/pages.png)
 
-## EN - Installation
+**Email notifications (optional, SMTP)**
 
-1. Copy the plugin folder to `bl-plugins/bl-plugin-comments/`.
-2. Enable the plugin from Bludit administration.
-3. Open the plugin configuration page and adjust settings.
+- The administrator is notified of every new comment, pending or published.
+- Commenters who asked for it are notified of new replies on the page. Every email has a signed unsubscribe link and the `List-Unsubscribe` headers (one-click unsubscribe).
+- SMTP connection test from the settings page. Sending failures are written to the PHP error log, without the recipient address.
 
-## FR - Reglages importants
+## Requirements
 
-- `Moderation avant publication` : impose une validation manuelle avant affichage public.
-- `Delai entre deux commentaires (secondes)` :
-  - `0` desactive la limitation
-  - `> 0` applique un blocage par IP sur la duree definie
-- `Commentaires affiches par page` : nombre de commentaires visibles avant pagination.
+- Bludit 3.x
+- PHP 7.4 or later (tested with PHP 8.3). The `mbstring` extension is recommended but not required.
+- An SMTP account, only if you use email notifications.
 
-## EN - Important settings
+## Installation
 
-- `Moderation before publishing`: requires manual validation before public display.
-- `Delay between two comments (seconds)`:
-  - `0` disables rate limiting
-  - `> 0` applies IP-based cooldown
-- `Comments displayed per page`: number of comments visible before pagination.
+1. Download the [latest release](https://github.com/GreenEffect/bludit-plugin-comments/releases) and extract it to `bl-plugins/bl-plugin-comments/`.
+2. In the Bludit administration, go to **Settings → Plugins** and enable **Plugin Comments**.
+3. Open the plugin settings, then enable comments on the pages of your choice (**Pages** tab or page editor).
 
-## Maintainer
+The comment block is added at the end of the page through the `pageEnd` hook. If your theme does not call this hook, the block is added at the end of the page body instead (`siteBodyEnd`).
 
-- Author: Green Effect
-- Contact: `contact@green-effect.fr`
-- Website: [www.green-effect.fr](https://www.green-effect.fr)
+## Configuration
 
-## Changelog
+| Setting | Default | Description |
+|---|---|---|
+| Moderation before publishing | On | New comments are hidden until you publish them. |
+| Minimum / maximum comment length | 10 / 1000 | Number of characters allowed. |
+| Delay between two comments (seconds) | 300 | Cooldown per IP address. `0` disables it. |
+| Comments displayed per page | 10 | Pagination on the site. |
+| Comment display order | Newest first | Or oldest first. |
+| Comment date format | *(empty)* | PHP [`date()`](https://www.php.net/manual/en/datetime.format.php) syntax, with translated month and day names, for example `j. n. Y H:i`. Empty keeps the default format (`29/04/2026 at 11h51`). |
+| Items per page in administration | 10 | 5, 10, 20, 50 or 100, for the Moderation and Pages tabs. |
+| Altcha anti-spam algorithm | SHA-256 | SHA-256, SHA-384 or SHA-512. |
+| SMTP settings | Off | Host, port, encryption (none, TLS, SSL), authentication, sender. Most providers require the sender address to be the SMTP account address. |
+| Administrator notification email | *(empty)* | Receives an email for every new comment. Empty disables it. |
+| Check for updates | Off | Shows a notice in the settings when a new version is available. |
 
-See `CHANGELOG.md`.
+## Data storage
+
+The plugin uses two folders in `bl-content/databases/`:
+
+- `plugins/bl-plugin-comments/db.php`: the plugin settings, managed by Bludit like any other plugin.
+- `bl-plugin-comments/`: the comments (one folder per page), the per-page settings, rate limits, used ALTCHA challenges and the update check cache.
+
+The data is kept outside the plugin workspace on purpose: Bludit deletes the workspace when a plugin is disabled, and the comments would be lost. Include this folder in your backups.
+
+## Known limitations
+
+- **Full-page caches** (Cachy, hosting cache, reverse proxy, CDN): a cached page contains the form security token of the first visitor, so other visitors' comments are rejected. Exclude the pages that have comments from the cache (with Cachy: the `cache_exclude` setting).
+- New comments appear after a page reload: the form is not submitted in the background (AJAX).
+
+## Upgrading
+
+Replace the plugin files with those of the new version. Your comments and settings are kept, because they are stored outside the plugin folder. See the [changelog](CHANGELOG.md) for the notes of each version.
+
+## Contributing
+
+Bug reports, translations and pull requests are welcome. Please read the [contributing guide](CONTRIBUTING.md) first. To report a security issue, follow the [security policy](SECURITY.md) and do not open a public issue.
+
+## Use of AI
+
+- The project logo was created with ChatGPT.
+- A security audit of the code was carried out with Claude. The resulting fixes were reviewed and tested by the maintainer.
 
 ## License
 
-This project is distributed under [Creative Commons Attribution - ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/).
-See `LICENSE`.
+[Creative Commons Attribution-ShareAlike 4.0 International](LICENSE). The bundled [ALTCHA](https://altcha.org) widget (`js/vendor/altcha.min.js`) is distributed under its own MIT license.
+
+## Maintainer
+
+[Green Effect](https://www.green-effect.fr) · contact@green-effect.fr
