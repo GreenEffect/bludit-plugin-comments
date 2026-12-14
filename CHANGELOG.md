@@ -5,17 +5,6 @@
 All notable changes to this plugin are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
-
-### Added
-
-- Setting "Comments enabled by default": new pages, and pages whose comments were never switched on or off, follow it. Static pages are not affected. Off by default, so existing sites keep their current behavior.
-- German translation, based on the one contributed by Toby Sutor (#11) and completed with the strings added since.
-
-### Changed
-
-- The plugin description in `metadata.json` is now in English.
-
 ## [1.4.1] - 2026-12-14
 
 ### Security
@@ -34,6 +23,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Page search in the Moderation and Pages tabs (title or URL, ignoring case and accents).
 - Enable or disable comments on all filtered pages at once.
 - Failed notification emails are written to the PHP error log, without the recipient address.
+- Setting "Comments enabled by default": new pages, and pages whose comments were never switched on or off, follow it. Static pages are not affected. Off by default, so existing sites keep their current behavior.
+- German translation, based on the one contributed by Toby Sutor (#11) and completed with the strings added since.
 
 ### Changed
 
@@ -43,6 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The SMTP connection test uses the same code as real sending.
 - The sender email setting explains that most providers require the SMTP account address.
 - Admin JavaScript strings, the sidebar badge, the Markdown hints of the comment form and the ALTCHA widget are now translated.
+- The plugin description in `metadata.json` is now in English.
 
 ### Fixed
 
@@ -125,7 +117,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The admin form was submitted when switching tabs.
 - Rate limiting did not use the `rateLimitSeconds` value. `0` now disables it.
 
-[Unreleased]: https://github.com/GreenEffect/bludit-plugin-comments/compare/v1.4.1...dev
 [1.4.1]: https://github.com/GreenEffect/bludit-plugin-comments/compare/v1.3.1...v1.4.1
 [1.3.1]: https://github.com/GreenEffect/bludit-plugin-comments/compare/v1.2.1...v1.3.1
 [1.2.1]: https://github.com/GreenEffect/bludit-plugin-comments/releases/tag/v1.2.1
