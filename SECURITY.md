@@ -1,21 +1,22 @@
-# Security Policy / Politique de securite
+# Security Policy
 
-## FR - Signaler une vulnerabilite
+## Supported versions
 
-Si vous decouvrez une faille de securite, merci de ne pas ouvrir d'issue publique.
+Security fixes are only released for the latest version.
 
-- Contact: `contact@green-effect.fr`
-- Objet conseille: `[SECURITY] bl-plugin-comments`
-- Informations utiles: version du plugin, etapes de reproduction, impact estime.
+| Version | Supported |
+|---|---|
+| 1.4.x | Yes |
+| < 1.4 | No |
 
-Nous accusons reception des signalements valides sous 5 jours ouvres et nous faisons notre possible pour proposer un correctif rapidement.
+## Reporting a vulnerability
 
-## EN - Reporting a vulnerability
+Please **do not open a public issue** for a security problem.
 
-If you discover a security issue, please do not open a public issue.
+Send an email to **contact@green-effect.fr** with the subject `[SECURITY] bl-plugin-comments`, and include:
 
-- Contact: `contact@green-effect.fr`
-- Suggested subject: `[SECURITY] bl-plugin-comments`
-- Helpful details: plugin version, reproduction steps, estimated impact.
+- the plugin version, Bludit version and PHP version;
+- a description of the issue and its impact;
+- the steps to reproduce it, or a proof of concept.
 
-We acknowledge valid reports within 5 business days and aim to provide a fix as quickly as possible.
+You will receive an acknowledgement within 5 business days. Once the issue is confirmed, a fix is prepared and released as soon as possible. With your agreement, you will be credited in the changelog.
