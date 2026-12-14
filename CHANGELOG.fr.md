@@ -5,6 +5,12 @@
 Toutes les évolutions notables de ce plugin sont documentées dans ce fichier.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Modifié
+
+- La description du plugin dans `metadata.json` est désormais en anglais.
+
 ## [1.4.1] - 2026-12-14
 
 ### Sécurité
@@ -114,6 +120,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) 
 - Le formulaire d'administration était envoyé au changement d'onglet.
 - La limitation n'utilisait pas la valeur de `rateLimitSeconds`. `0` la désactive désormais.
 
+[Non publié]: https://github.com/GreenEffect/bludit-plugin-comments/compare/v1.4.1...dev
 [1.4.1]: https://github.com/GreenEffect/bludit-plugin-comments/compare/v1.3.1...v1.4.1
 [1.3.1]: https://github.com/GreenEffect/bludit-plugin-comments/compare/v1.2.1...v1.3.1
 [1.2.1]: https://github.com/GreenEffect/bludit-plugin-comments/releases/tag/v1.2.1

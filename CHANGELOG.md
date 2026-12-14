@@ -5,6 +5,12 @@
 All notable changes to this plugin are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The plugin description in `metadata.json` is now in English.
+
 ## [1.4.1] - 2026-12-14
 
 ### Security
@@ -114,6 +120,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The admin form was submitted when switching tabs.
 - Rate limiting did not use the `rateLimitSeconds` value. `0` now disables it.
 
+[Unreleased]: https://github.com/GreenEffect/bludit-plugin-comments/compare/v1.4.1...dev
 [1.4.1]: https://github.com/GreenEffect/bludit-plugin-comments/compare/v1.3.1...v1.4.1
 [1.3.1]: https://github.com/GreenEffect/bludit-plugin-comments/compare/v1.2.1...v1.3.1
 [1.2.1]: https://github.com/GreenEffect/bludit-plugin-comments/releases/tag/v1.2.1
