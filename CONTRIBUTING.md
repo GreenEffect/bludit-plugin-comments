@@ -18,7 +18,7 @@ Security issues must not be reported in public issues: see the [security policy]
 ## Guidelines
 
 - Follow the existing code style. The plugin has no external dependencies besides the bundled ALTCHA widget: please keep it that way.
-- Every user-facing string goes through the language files. When you add or change a key, update `languages/en.json`, `languages/fr_FR.json` and `languages/cs_CZ.json` (English text is fine in `cs_CZ.json` if you do not speak Czech).
+- Every user-facing string goes through the language files. When you add or change a key, update `languages/en.json`, `languages/fr_FR.json`, `languages/cs_CZ.json` and `languages/de_DE.json` (English text is fine in `cs_CZ.json` or `de_DE.json` if you do not speak the language).
 - Do not weaken moderation, CSRF checks, role checks or the anti-spam protection.
 - Add an entry to `CHANGELOG.md` under the version being prepared. The maintainer updates the French changelog.
 

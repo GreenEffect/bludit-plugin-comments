@@ -21,7 +21,7 @@ Un système de commentaires auto-hébergé pour [Bludit](https://www.bludit.com)
 - Anti-spam ALTCHA par preuve de travail (aucun captcha à résoudre). Les défis expirent et ne servent qu'une fois.
 - Protection CSRF, limitation par adresse IP, longueur minimale et maximale des commentaires.
 - Pagination, ordre d'affichage (plus récents ou plus anciens en premier) et format de date configurable.
-- Interface en anglais, français et tchèque, selon la langue du site.
+- Interface en anglais, français, tchèque et allemand, selon la langue du site.
 
 **Dans l'administration**
 

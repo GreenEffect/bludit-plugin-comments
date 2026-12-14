@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Setting "Comments enabled by default": new pages, and pages whose comments were never switched on or off, follow it. Static pages are not affected. Off by default, so existing sites keep their current behavior.
+- German translation, based on the one contributed by Toby Sutor (#11) and completed with the strings added since.
 
 ### Changed
 

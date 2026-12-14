@@ -21,7 +21,7 @@ A self-hosted comment system for [Bludit](https://www.bludit.com) 3.x. Comments 
 - ALTCHA proof-of-work anti-spam (no captcha to solve). Challenges expire and can only be used once.
 - CSRF protection, per-IP rate limiting, and minimum/maximum comment length.
 - Pagination, display order (newest or oldest first) and a configurable date format.
-- Interface available in English, French and Czech, based on the site language.
+- Interface available in English, French, Czech and German, based on the site language.
 
 **In the administration**
 

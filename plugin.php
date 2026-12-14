@@ -119,6 +119,9 @@ class pluginComments extends Plugin {
             if (strpos($candidate, 'cs') === 0) {
                 return 'cs_CZ';
             }
+            if (strpos($candidate, 'de') === 0) {
+                return 'de_DE';
+            }
             if (strpos($candidate, 'en') === 0) {
                 return 'en';
             }

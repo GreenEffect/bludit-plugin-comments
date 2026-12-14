@@ -11,5 +11,5 @@
 ## Checklist
 
 - [ ] The pull request targets `dev`.
-- [ ] New or changed strings are in all language files (`en`, `fr_FR`, `cs_CZ`).
+- [ ] New or changed strings are in all language files (`en`, `fr_FR`, `cs_CZ`, `de_DE`).
 - [ ] `CHANGELOG.md` is updated.
