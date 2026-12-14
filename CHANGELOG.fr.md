@@ -5,17 +5,6 @@
 Toutes les évolutions notables de ce plugin sont documentées dans ce fichier.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [Non publié]
-
-### Ajouté
-
-- Réglage « Commentaires activés par défaut » : les nouvelles pages, et les pages dont les commentaires n'ont jamais été activés ni désactivés, le suivent. Les pages statiques ne sont pas concernées. Désactivé par défaut : les sites existants gardent leur comportement actuel.
-- Traduction allemande, basée sur celle proposée par Toby Sutor (#11) et complétée avec les textes ajoutés depuis.
-
-### Modifié
-
-- La description du plugin dans `metadata.json` est désormais en anglais.
-
 ## [1.4.1] - 2026-12-14
 
 ### Sécurité
@@ -34,6 +23,8 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) 
 - Recherche de page dans les onglets Modération et Pages (titre ou adresse, sans tenir compte de la casse ni des accents).
 - Activation ou désactivation des commentaires sur toutes les pages filtrées en une fois.
 - Les échecs d'envoi des notifications sont écrits dans le journal d'erreurs PHP, sans l'adresse du destinataire.
+- Réglage « Commentaires activés par défaut » : les nouvelles pages, et les pages dont les commentaires n'ont jamais été activés ni désactivés, le suivent. Les pages statiques ne sont pas concernées. Désactivé par défaut : les sites existants gardent leur comportement actuel.
+- Traduction allemande, basée sur celle proposée par Toby Sutor (#11) et complétée avec les textes ajoutés depuis.
 
 ### Modifications
 
@@ -43,6 +34,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) 
 - Le test de connexion SMTP utilise le même code que l'envoi réel.
 - Le réglage de l'e-mail expéditeur précise que la plupart des fournisseurs exigent l'adresse du compte SMTP.
 - Les textes JavaScript de l'administration, le badge de la barre latérale, les exemples Markdown du formulaire et le widget ALTCHA sont désormais traduits.
+- La description du plugin dans `metadata.json` est désormais en anglais.
 
 ### Corrections
 
@@ -125,7 +117,6 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) 
 - Le formulaire d'administration était envoyé au changement d'onglet.
 - La limitation n'utilisait pas la valeur de `rateLimitSeconds`. `0` la désactive désormais.
 
-[Non publié]: https://github.com/GreenEffect/bludit-plugin-comments/compare/v1.4.1...dev
 [1.4.1]: https://github.com/GreenEffect/bludit-plugin-comments/compare/v1.3.1...v1.4.1
 [1.3.1]: https://github.com/GreenEffect/bludit-plugin-comments/compare/v1.2.1...v1.3.1
 [1.2.1]: https://github.com/GreenEffect/bludit-plugin-comments/releases/tag/v1.2.1
