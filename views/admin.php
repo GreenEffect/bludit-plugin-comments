@@ -2,13 +2,7 @@
 
 <div class="blc-admin" id="blc-admin-root"
     data-csrf-token="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>"
-     data-label-enabled="<?php echo htmlspecialchars($plugin->t('status_enabled'), ENT_QUOTES, 'UTF-8'); ?>"
-     data-label-disabled="<?php echo htmlspecialchars($plugin->t('status_disabled'), ENT_QUOTES, 'UTF-8'); ?>"
-     data-error-action="<?php echo htmlspecialchars($plugin->t('admin_error_action'), ENT_QUOTES, 'UTF-8'); ?>"
-     data-saving-ok="<?php echo htmlspecialchars($plugin->t('admin_saved_ok'), ENT_QUOTES, 'UTF-8'); ?>"
-     data-saving-error="<?php echo htmlspecialchars($plugin->t('admin_saved_error'), ENT_QUOTES, 'UTF-8'); ?>"
-     data-saving-network-error="<?php echo htmlspecialchars($plugin->t('admin_saved_network_error'), ENT_QUOTES, 'UTF-8'); ?>"
-     data-smtp-test-running="<?php echo htmlspecialchars($plugin->t('setting_smtp_test_running'), ENT_QUOTES, 'UTF-8'); ?>">
+    data-per-page="<?php echo (int) $adminPerPage; ?>">
 
     <!-- ── En-tête ────────────────────────────── -->
     <div class="blc-admin-header">
@@ -83,16 +77,26 @@
         </div>
         <?php else: ?>
 
+        <div class="blc-search" role="search">
+            <input type="search"
+                   class="blc-search__input"
+                   id="blc-search-moderation"
+                   data-search-scope="moderation"
+                   placeholder="<?php echo htmlspecialchars($plugin->t('admin_search_placeholder'), ENT_QUOTES, 'UTF-8'); ?>"
+                   aria-label="<?php echo htmlspecialchars($plugin->t('admin_search_label'), ENT_QUOTES, 'UTF-8'); ?>"
+                   autocomplete="off">
+        </div>
+
         <?php foreach ($pagesWithComments as $pg): ?>
         <?php
             $countP = count($pg['pending']);
             $countA = count($pg['approved']);
         ?>
-        <div class="blc-page-block">
+        <div class="blc-page-block" data-search="<?php echo htmlspecialchars($pg['title'] . ' ' . ($pg['displayKey'] ?? $pg['key']), ENT_QUOTES, 'UTF-8'); ?>">
             <div class="blc-page-block__header" data-toggle="page-<?php echo htmlspecialchars($pg['key'], ENT_QUOTES, 'UTF-8'); ?>">
                 <span class="blc-page-block__title">
                     <?php echo htmlspecialchars($pg['title'], ENT_QUOTES, 'UTF-8'); ?>
-                    <span class="blc-page-key"><?php echo htmlspecialchars($pg['key'], ENT_QUOTES, 'UTF-8'); ?></span>
+                    <span class="blc-page-key"><?php echo htmlspecialchars($pg['displayKey'] ?? $pg['key'], ENT_QUOTES, 'UTF-8'); ?></span>
                 </span>
                 <span class="blc-page-block__badges">
                     <?php if ($countP > 0): ?>
@@ -216,6 +220,9 @@
             </div>
         </div>
         <?php endforeach; ?>
+        <p class="blc-search__empty" data-search-empty="moderation" role="status" hidden>
+            <?php echo htmlspecialchars($plugin->t('admin_search_no_results'), ENT_QUOTES, 'UTF-8'); ?>
+        </p>
         <?php endif; ?>
     </div>
 
@@ -230,10 +237,30 @@
         <?php if (empty($allBluditPages)): ?>
         <p class="blc-empty"><?php echo htmlspecialchars($plugin->t('admin_no_pages_found'), ENT_QUOTES, 'UTF-8'); ?></p>
         <?php else: ?>
+        <div class="blc-pages-tools">
+        <div class="blc-search" role="search">
+            <input type="search"
+                   class="blc-search__input"
+                   id="blc-search-pages"
+                   data-search-scope="pages"
+                   placeholder="<?php echo htmlspecialchars($plugin->t('admin_search_placeholder'), ENT_QUOTES, 'UTF-8'); ?>"
+                   aria-label="<?php echo htmlspecialchars($plugin->t('admin_search_label'), ENT_QUOTES, 'UTF-8'); ?>"
+                   autocomplete="off">
+        </div>
+        <div class="blc-bulk-toggle">
+            <button type="button" class="blc-btn blc-btn--approve blc-bulk-toggle__btn" data-bulk-enabled="1">
+                <?php echo htmlspecialchars($plugin->t('admin_bulk_enable'), ENT_QUOTES, 'UTF-8'); ?>
+            </button>
+            <button type="button" class="blc-btn blc-btn--delete blc-bulk-toggle__btn" data-bulk-enabled="0">
+                <?php echo htmlspecialchars($plugin->t('admin_bulk_disable'), ENT_QUOTES, 'UTF-8'); ?>
+            </button>
+        </div>
+        </div>
+        <p class="blc-setting__help blc-bulk-toggle__help"><?php echo htmlspecialchars($plugin->t('admin_bulk_help'), ENT_QUOTES, 'UTF-8'); ?></p>
         <div class="blc-pages-table">
             <?php foreach ($allBluditPages as $bp): ?>
             <?php $isEnabled = $plugin->isCommentsEnabled($bp['key']); ?>
-            <div class="blc-pages-row">
+            <div class="blc-pages-row" data-search="<?php echo htmlspecialchars($bp['title'] . ' ' . $bp['key'], ENT_QUOTES, 'UTF-8'); ?>">
                 <span class="blc-pages-row__title">
                     <?php echo htmlspecialchars($bp['title'], ENT_QUOTES, 'UTF-8'); ?>
                     <small><?php echo htmlspecialchars($bp['key'], ENT_QUOTES, 'UTF-8'); ?></small>
@@ -251,6 +278,9 @@
             </div>
             <?php endforeach; ?>
         </div>
+        <p class="blc-search__empty" data-search-empty="pages" role="status" hidden>
+            <?php echo htmlspecialchars($plugin->t('admin_search_no_results'), ENT_QUOTES, 'UTF-8'); ?>
+        </p>
         <?php endif; ?>
     </div>
 
@@ -263,6 +293,7 @@
 
             <div class="blc-setting">
                 <label class="blc-setting__label">
+                    <input type="hidden" name="requireApproval" value="0">
                     <input type="checkbox"
                            name="requireApproval"
                            value="1"
@@ -274,6 +305,7 @@
 
             <div class="blc-setting">
                 <label class="blc-setting__label">
+                    <input type="hidden" name="defaultEnabled" value="0">
                     <input type="checkbox"
                            name="defaultEnabled"
                            value="1"
@@ -348,6 +380,33 @@
                     </option>
                 </select>
                 <p class="blc-setting__help"><?php echo htmlspecialchars($plugin->t('setting_comment_order_help'), ENT_QUOTES, 'UTF-8'); ?></p>
+            </div>
+
+            <div class="blc-setting">
+                <label class="blc-setting__label" for="s-date-format">
+                    <?php echo htmlspecialchars($plugin->t('setting_date_format'), ENT_QUOTES, 'UTF-8'); ?>
+                </label>
+                <input type="text"
+                       id="s-date-format"
+                       name="dateFormat"
+                       value="<?php echo htmlspecialchars($dateFormat, ENT_QUOTES, 'UTF-8'); ?>"
+                       maxlength="50"
+                       placeholder="j. n. Y G:i"
+                       autocomplete="off">
+                <p class="blc-setting__help"><?php echo htmlspecialchars($plugin->t('setting_date_format_help'), ENT_QUOTES, 'UTF-8'); ?></p>
+                <p class="blc-setting__help"><?php echo htmlspecialchars($plugin->t('setting_date_format_preview', ['preview' => $dateFormatPreview]), ENT_QUOTES, 'UTF-8'); ?></p>
+            </div>
+
+            <div class="blc-setting">
+                <label class="blc-setting__label" for="s-admin-per-page">
+                    <?php echo htmlspecialchars($plugin->t('setting_admin_per_page'), ENT_QUOTES, 'UTF-8'); ?>
+                </label>
+                <select id="s-admin-per-page" name="adminPerPage">
+                    <?php foreach ($adminPerPageOptions as $opt): ?>
+                    <option value="<?php echo (int) $opt; ?>" <?php echo (int) $opt === (int) $adminPerPage ? 'selected' : ''; ?>><?php echo (int) $opt; ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <p class="blc-setting__help"><?php echo htmlspecialchars($plugin->t('setting_admin_per_page_help'), ENT_QUOTES, 'UTF-8'); ?></p>
             </div>
 
             <div class="blc-setting">
@@ -471,6 +530,7 @@
                        value="<?php echo htmlspecialchars($smtpFromEmail, ENT_QUOTES, 'UTF-8'); ?>"
                        maxlength="255"
                        placeholder="noreply@example.com">
+                <p class="blc-setting__help"><?php echo htmlspecialchars($plugin->t('setting_smtp_from_email_help'), ENT_QUOTES, 'UTF-8'); ?></p>
             </div>
 
             <div class="blc-setting blc-setting--smtp" <?php echo $smtpEnabled ? '' : 'style="display:none;"'; ?>>
@@ -483,6 +543,19 @@
                        value="<?php echo htmlspecialchars($smtpFromName, ENT_QUOTES, 'UTF-8'); ?>"
                        maxlength="255"
                        placeholder="Website">
+            </div>
+
+            <div class="blc-setting blc-setting--smtp" <?php echo $smtpEnabled ? '' : 'style="display:none;"'; ?>>
+                <label class="blc-setting__label" for="s-admin-notify-email">
+                    <?php echo htmlspecialchars($plugin->t('setting_admin_notify_email'), ENT_QUOTES, 'UTF-8'); ?>
+                </label>
+                <input type="email"
+                       id="s-admin-notify-email"
+                       name="adminNotifyEmail"
+                       value="<?php echo htmlspecialchars($adminNotifyEmail, ENT_QUOTES, 'UTF-8'); ?>"
+                       maxlength="255"
+                       placeholder="admin@example.com">
+                <p class="blc-setting__help"><?php echo htmlspecialchars($plugin->t('setting_admin_notify_email_help'), ENT_QUOTES, 'UTF-8'); ?></p>
             </div>
 
             <div class="blc-setting blc-setting--smtp" <?php echo $smtpEnabled ? '' : 'style="display:none;"'; ?>>

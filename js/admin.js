@@ -2,19 +2,36 @@
 (function () {
   'use strict';
   var adminRoot = document.getElementById('blc-admin-root');
-  var editorPanelNode = document.getElementById('blc-editor-panel');
-  var csrfToken = (adminRoot && adminRoot.dataset.csrfToken)
-    || (editorPanelNode && editorPanelNode.dataset.csrfToken)
-    || '';
+  var csrfToken = (adminRoot && adminRoot.dataset.csrfToken) || '';
+  var adminPerPage = parseInt((adminRoot && adminRoot.dataset.perPage) || '', 10);
+  if (!(adminPerPage > 0)) {
+    adminPerPage = 10;
+  }
+  // Valeurs par defaut (anglais), remplacees par le bloc JSON #blc-i18n emis par le plugin.
   var I18N = {
-    enabled: (adminRoot && adminRoot.dataset.labelEnabled) || 'Enabled',
-    disabled: (adminRoot && adminRoot.dataset.labelDisabled) || 'Disabled',
-    errorAction: (adminRoot && adminRoot.dataset.errorAction) || 'Error while processing action. Please try again.',
-    savingOk: (adminRoot && adminRoot.dataset.savingOk) || 'Saved',
-    savingError: (adminRoot && adminRoot.dataset.savingError) || 'Error',
-    savingNetworkError: (adminRoot && adminRoot.dataset.savingNetworkError) || 'Network error',
-    smtpTestRunning: (adminRoot && adminRoot.dataset.smtpTestRunning) || 'SMTP test in progress...'
+    enabled: 'Enabled',
+    disabled: 'Disabled',
+    errorAction: 'Error while processing action. Please try again.',
+    savingError: 'Error',
+    savingNetworkError: 'Network error',
+    smtpTestRunning: 'SMTP test in progress...',
+    confirmDelete: 'Confirm deletion?',
+    paginationModeration: 'Moderation pagination',
+    paginationPages: 'Pages pagination',
+    bulkConfirmEnable: 'Enable comments on {count} page(s)?',
+    bulkConfirmDisable: 'Disable comments on {count} page(s)?'
   };
+  var i18nNode = document.getElementById('blc-i18n');
+  if (i18nNode) {
+    try {
+      var i18nData = JSON.parse(i18nNode.textContent);
+      Object.keys(I18N).forEach(function (key) {
+        if (i18nData && typeof i18nData[key] === 'string' && i18nData[key] !== '') {
+          I18N[key] = i18nData[key];
+        }
+      });
+    } catch (e) {}
+  }
 
   /* ═══════════════════════════════════════════════
      TABS
@@ -46,22 +63,22 @@
     });
   });
 
+  // Pagination cote client. Retourne un controleur dont setItems() permet de
+  // paginer un sous-ensemble (resultats de recherche) : les autres elements sont masques.
   function createPagination(options) {
     var container = options.container;
-    var items = options.items;
+    var allItems = (options.items || []).slice();
+    var items = allItems;
     var perPage = options.perPage;
     var windowSize = options.windowSize || 5;
     var renderItem = options.renderItem;
     var onPageChange = options.onPageChange || function () {};
 
-    if (!container || !items || !items.length || items.length <= perPage) {
-      if (typeof renderItem === 'function') {
-        items.forEach(function (item) { renderItem(item, true); });
-      }
-      return;
+    if (!container || typeof renderItem !== 'function') {
+      return null;
     }
 
-    var totalPages = Math.ceil(items.length / perPage);
+    var totalPages = 1;
     var currentPage = 1;
     var nav = document.createElement('nav');
     nav.className = 'blc-pagination';
@@ -70,6 +87,11 @@
 
     function renderControls() {
       nav.innerHTML = '';
+      if (totalPages <= 1) {
+        nav.style.display = 'none';
+        return;
+      }
+      nav.style.display = '';
 
       var prevBtn = document.createElement('button');
       prevBtn.type = 'button';
@@ -111,24 +133,83 @@
       nav.appendChild(nextBtn);
     }
 
-    function renderPage() {
+    // notify = false lors d'un filtrage : pas d'ouverture automatique de bloc a chaque frappe.
+    function renderPage(notify) {
       var startIndex = (currentPage - 1) * perPage;
-      var endIndex = startIndex + perPage;
-      items.forEach(function (item, index) {
-        if (typeof renderItem === 'function') {
-          renderItem(item, index >= startIndex && index < endIndex);
-        }
+      var visible = items.slice(startIndex, startIndex + perPage);
+      allItems.forEach(function (item) {
+        renderItem(item, visible.indexOf(item) !== -1);
       });
       renderControls();
-      onPageChange(currentPage);
+      // Comme avant : onPageChange seulement quand la liste est paginee.
+      if (notify && totalPages > 1) {
+        onPageChange(currentPage);
+      }
     }
 
     function goToPage(page) {
       currentPage = Math.max(1, Math.min(totalPages, page));
-      renderPage();
+      renderPage(true);
     }
 
-    renderPage();
+    function setItems(newItems, notify) {
+      items = newItems;
+      currentPage = 1;
+      totalPages = Math.max(1, Math.ceil(items.length / perPage));
+      renderPage(notify);
+    }
+
+    setItems(allItems, true);
+
+    return { setItems: setItems };
+  }
+
+  /* ═══════════════════════════════════════════════
+     RECHERCHE (onglets Modération et Pages)
+  ══════════════════════════════════════════════════ */
+  // Insensible a la casse et aux accents ; apostrophe typographique = apostrophe droite.
+  function normalizeSearch(value) {
+    var s = String(value || '');
+    if (typeof s.normalize === 'function') {
+      s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+    return s.replace(/[\u2018\u2019]/g, "'").toLowerCase();
+  }
+
+  // Retourne une fonction donnant les elements correspondant a la recherche courante.
+  function setupSearch(scope, items, pagination) {
+    var matched = items;
+    var getMatched = function () { return matched; };
+    var input = document.querySelector('.blc-search__input[data-search-scope="' + scope + '"]');
+    if (!input || !pagination) {
+      return getMatched;
+    }
+    var emptyMsg = document.querySelector('[data-search-empty="' + scope + '"]');
+    var haystacks = items.map(function (item) {
+      return normalizeSearch(item.getAttribute('data-search'));
+    });
+
+    function apply() {
+      var terms = normalizeSearch(input.value).split(/\s+/).filter(Boolean);
+      matched = items.filter(function (item, index) {
+        return terms.every(function (term) {
+          return haystacks[index].indexOf(term) !== -1;
+        });
+      });
+      pagination.setItems(matched, false);
+      if (emptyMsg) {
+        emptyMsg.hidden = matched.length !== 0;
+      }
+    }
+
+    input.addEventListener('input', apply);
+    // Le panneau est dans le formulaire des reglages Bludit : Entree ne doit pas l'envoyer.
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+      }
+    });
+    return getMatched;
   }
 
   /* ═══════════════════════════════════════════════
@@ -166,18 +247,18 @@
     }
   }
 
-  // Pagination onglet Modération (5 blocs par page)
+  // Pagination onglet Modération (nombre de blocs par page réglable)
   var moderationPanel = document.getElementById('blc-tab-moderation');
   if (moderationPanel) {
     var moderationBlocks = Array.prototype.slice.call(
       moderationPanel.querySelectorAll('.blc-page-block')
     );
-    createPagination({
+    var moderationPagination = createPagination({
       container: moderationPanel,
       items: moderationBlocks,
-      perPage: 5,
+      perPage: adminPerPage,
       windowSize: 5,
-      ariaLabel: 'Pagination modération',
+      ariaLabel: I18N.paginationModeration,
       renderItem: function (item, visible) {
         item.style.display = visible ? '' : 'none';
       },
@@ -185,9 +266,10 @@
         openFirstVisiblePendingBlock();
       }
     });
+    setupSearch('moderation', moderationBlocks, moderationPagination);
   }
 
-  // Pagination onglet Pages (5 lignes par page)
+  // Pagination onglet Pages (nombre de lignes par page réglable)
   var pagesPanel = document.getElementById('blc-tab-pages');
   if (pagesPanel) {
     var pagesTable = pagesPanel.querySelector('.blc-pages-table');
@@ -195,17 +277,78 @@
       var pageRows = Array.prototype.slice.call(
         pagesTable.querySelectorAll('.blc-pages-row')
       );
-      createPagination({
+      var pagesPagination = createPagination({
         container: pagesPanel,
         items: pageRows,
-        perPage: 5,
+        perPage: adminPerPage,
         windowSize: 5,
-        ariaLabel: 'Pagination des pages',
+        ariaLabel: I18N.paginationPages,
         renderItem: function (item, visible) {
           item.style.display = visible ? '' : 'none';
         }
       });
+      var getMatchedPageRows = setupSearch('pages', pageRows, pagesPagination);
+      setupBulkToggle(getMatchedPageRows);
     }
+  }
+
+  /* ═══════════════════════════════════════════════
+     ACTIVATION EN MASSE (onglet Pages)
+     S'applique aux lignes correspondant a la recherche (toutes si champ vide).
+  ══════════════════════════════════════════════════ */
+  function setupBulkToggle(getRows) {
+    var buttons = Array.prototype.slice.call(document.querySelectorAll('.blc-bulk-toggle__btn'));
+    buttons.forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        var enabled = btn.getAttribute('data-bulk-enabled') === '1';
+        var inputs = getRows().map(function (row) {
+          return row.querySelector('.blc-page-toggle');
+        }).filter(Boolean);
+        if (!inputs.length) return;
+
+        var message = (enabled ? I18N.bulkConfirmEnable : I18N.bulkConfirmDisable)
+          .replace('{count}', String(inputs.length));
+        if (!confirm(message)) return;
+
+        var fd = new FormData();
+        fd.append('bl_toggle_comments_bulk', '1');
+        fd.append('enabled', enabled ? '1' : '0');
+        fd.append('csrf_token', csrfToken);
+        inputs.forEach(function (input) {
+          fd.append('page_keys[]', input.dataset.pageKey);
+        });
+
+        buttons.forEach(function (b) { b.disabled = true; });
+        fetch(window.location.href, {
+          method: 'POST',
+          body: fd,
+          headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(function (r) {
+          if (!r.ok) {
+            throw new Error('HTTP ' + r.status);
+          }
+          return r.json();
+        })
+        .then(function (data) {
+          if (!data || !data.ok) {
+            throw new Error('bulk');
+          }
+          inputs.forEach(function (input) {
+            input.checked = enabled;
+            var statusEl = input.closest('.blc-toggle').querySelector('.blc-toggle__status');
+            if (statusEl) statusEl.textContent = enabled ? I18N.enabled : I18N.disabled;
+          });
+        })
+        .catch(function () {
+          alert(I18N.errorAction);
+        })
+        .finally(function () {
+          buttons.forEach(function (b) { b.disabled = false; });
+        });
+      });
+    });
   }
 
   /* ═══════════════════════════════════════════════
@@ -225,7 +368,7 @@
     // Confirmation pour suppressions
     var confirmMsg = btn.dataset.confirm
       || (action.indexOf('delete') !== -1 || action.indexOf('clear') !== -1
-          ? 'Confirmer la suppression ?'
+          ? I18N.confirmDelete
           : null);
 
     if (confirmMsg && !confirm(confirmMsg)) return;
@@ -365,75 +508,6 @@
         smtpTestBtn.textContent = originalText;
       });
     });
-  }
-
-  /* ═══════════════════════════════════════════════
-     ÉDITEUR DE PAGE — panneau comments toggle
-  ══════════════════════════════════════════════════ */
-  var editorPanel = document.getElementById('blc-editor-panel');
-  var editorForm  = document.getElementById('jsform');
-
-  if (editorPanel) {
-    editorPanel.style.display = '';
-
-    // Bludit 4's editor puts its per-page options in #jseditorSidebar, a
-    // slide-out with General / Advanced / SEO tabs. The comments toggle is a
-    // per-page publishing option, so it belongs at the end of General next to
-    // Category and Cover image.
-    //
-    // Upstream looked for '.col-md-3, .col-sm-4, #panel-right, .card-settings'.
-    // None of those exist in Bludit 4, so the floating fallback below was in
-    // fact the only branch that ever ran — the panel sat over the text area on
-    // every install.
-    var mount = document.querySelector('#jseditorSidebar #nav-general')
-             || document.querySelector('#jseditorSidebar .tab-content')
-             || document.querySelector('.col-md-3, .col-sm-4, #panel-right, .card-settings');
-
-    if (mount) {
-      editorPanel.classList.add('blc-editor-panel--docked');
-      mount.appendChild(editorPanel);
-    } else {
-      // Fallback : widget flottant
-      Object.assign(editorPanel.style, {
-        position: 'fixed',
-        bottom:   '20px',
-        right:    '20px',
-        zIndex:   '9999',
-        width:    '220px',
-        boxShadow:'0 4px 16px rgba(0,0,0,.12)',
-        borderRadius: '10px',
-      });
-      document.body.appendChild(editorPanel);
-    }
-  }
-
-  var editorToggle = document.getElementById('blc-page-comments-toggle');
-  if (editorToggle && editorPanel && editorForm) {
-    // The flag rides along in the page form instead of being POSTed on its
-    // own. On new-content there is no page key to POST to yet, which is why
-    // the separate request could never make the setting stick; here the
-    // server learns the key from afterPageCreate/afterPageModify.
-    var fieldName = editorPanel.dataset.fieldName || 'blcCommentsEnabled';
-    var hidden = editorForm.querySelector('input[name="' + fieldName + '"]');
-    if (!hidden) {
-      hidden = document.createElement('input');
-      hidden.type = 'hidden';
-      hidden.name = fieldName;
-      // Appended to the form rather than to the panel, so the flag posts
-      // regardless of where the panel was mounted.
-      editorForm.appendChild(hidden);
-    }
-
-    var syncHiddenField = function () {
-      var enabled = editorToggle.checked;
-      hidden.value = enabled ? '1' : '0';
-
-      var label = document.getElementById('blc-editor-toggle-label');
-      if (label) label.textContent = enabled ? I18N.enabled : I18N.disabled;
-    };
-
-    syncHiddenField();
-    editorToggle.addEventListener('change', syncHiddenField);
   }
 
 })();

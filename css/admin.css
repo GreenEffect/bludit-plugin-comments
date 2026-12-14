@@ -419,6 +419,56 @@
     font-family: monospace;
 }
 
+.blc-search {
+    margin-bottom: 1rem;
+}
+
+.blc-pages-tools {
+    display:         flex;
+    flex-wrap:       wrap;
+    align-items:     flex-start;
+    justify-content: space-between;
+    gap:             .75rem;
+}
+
+.blc-pages-tools .blc-search {
+    flex:          1 1 260px;
+    margin-bottom: 0;
+}
+
+.blc-bulk-toggle {
+    display: flex;
+    gap:     .5rem;
+}
+
+.blc-bulk-toggle__help {
+    margin: .4rem 0 1rem;
+}
+
+.blc-search__input {
+    box-sizing:    border-box;
+    width:         100%;
+    max-width:     420px;
+    padding:       .45rem .7rem;
+    border:        1px solid var(--blca-border);
+    border-radius: 5px;
+    font-size:     .9rem;
+    color:         var(--blca-text);
+    background:    #fff;
+}
+
+.blc-search__input:focus {
+    outline:      2px solid var(--blca-accent);
+    outline-offset: 1px;
+    border-color: var(--blca-accent);
+}
+
+.blc-search__empty {
+    font-size: .9rem;
+    color:     var(--blca-muted);
+    margin:    1rem 0 0;
+}
+
 .blc-pagination {
     display: flex;
     align-items: center;
@@ -467,7 +517,6 @@
     flex-shrink:0;
 }
 
-.blc-toggle--row { flex-direction: row; }
 
 .blc-toggle__input {
     position: absolute;
@@ -571,62 +620,6 @@
     color:      var(--blca-muted);
     font-style: italic;
 }
-
-.blc-editor-panel {
-    margin-top: 1.25rem;
-}
-
-/*
- * Docked into Bludit 4's #jseditorSidebar. The sidebar already draws its own
- * card, and its sections separate with a bottom-bordered uppercase label, so
- * the panel drops its own box and borrows that idiom instead of stacking a
- * second card inside the first.
- */
-.blc-editor-panel--docked {
-    margin-top: 1.5rem;
-}
-
-.blc-editor-panel--docked .blc-editor-panel__inner {
-    background:    transparent;
-    border:        0;
-    border-radius: 0;
-    padding:       0;
-}
-
-.blc-editor-panel--docked .blc-editor-panel__inner h6 {
-    border-bottom:  1px solid var(--blca-border);
-    padding-bottom: .5rem;
-    margin-bottom:  .75rem;
-}
-
-.blc-editor-panel__inner {
-    background:    #fff;
-    border:        1px solid var(--blca-border);
-    border-radius: var(--blca-radius);
-    padding:       .85rem 1.1rem;
-}
-
-.blc-editor-panel__inner h6 {
-    font-size:   .82rem;
-    font-weight: 700;
-    text-transform:uppercase;
-    letter-spacing:.07em;
-    color:       var(--blca-muted);
-    margin:      0 0 .75rem;
-    display:     flex;
-    align-items: center;
-    gap:         .3rem;
-}
-
-.blc-saving-indicator {
-    font-size:  .78rem;
-    color:      #16a34a;
-    margin-left:.5rem;
-    opacity:    0;
-    transition: opacity .3s;
-}
-
-.blc-saving-indicator.visible { opacity: 1; }
 
 @media (max-width: 600px) {
     .blc-comment {

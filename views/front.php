@@ -1,6 +1,6 @@
 <?php defined('BLUDIT') or die('Bludit CMS.'); ?>
 <section id="comments"
-         class="blc-front"
+         class="blc-front<?php echo $standalone ? ' blc-front--standalone' : ''; ?>"
          aria-label="<?php echo htmlspecialchars($plugin->t('front_comments_aria'), ENT_QUOTES, 'UTF-8'); ?>"
          data-comments-per-page="<?php echo $commentsPerPage; ?>"
          data-pagination-label="<?php echo htmlspecialchars($plugin->t('front_pagination_label'), ENT_QUOTES, 'UTF-8'); ?>">
@@ -37,10 +37,7 @@
                 </span>
                 <time class="blc-front__date"
                       datetime="<?php echo htmlspecialchars($comment['date'], ENT_QUOTES, 'UTF-8'); ?>">
-                    <?php
-                        $ts = strtotime($comment['date']);
-                        echo date('d/m/Y', $ts) . ' ' . $plugin->t('front_date_separator') . ' ' . date('H\hi', $ts);
-                    ?>
+                    <?php echo htmlspecialchars($plugin->formatCommentDate((string) $comment['date']), ENT_QUOTES, 'UTF-8'); ?>
                 </time>
             </header>
             <div class="blc-front__content">
@@ -107,9 +104,9 @@
                 <label for="blc-content">
                     <?php echo htmlspecialchars($plugin->t('front_label_comment'), ENT_QUOTES, 'UTF-8'); ?> <span class="blc-required" aria-hidden="true">*</span>
                     <span class="blc-md-hint" title="<?php echo htmlspecialchars($plugin->t('front_markdown_hint_title'), ENT_QUOTES, 'UTF-8'); ?>">
-                        <code>**gras**</code> &nbsp;
-                        <code>*italique*</code> &nbsp;
-                        <code>`code`</code>
+                        <code>**<?php echo htmlspecialchars($plugin->t('front_markdown_bold'), ENT_QUOTES, 'UTF-8'); ?>**</code> &nbsp;
+                        <code>*<?php echo htmlspecialchars($plugin->t('front_markdown_italic'), ENT_QUOTES, 'UTF-8'); ?>*</code> &nbsp;
+                        <code>`<?php echo htmlspecialchars($plugin->t('front_markdown_code'), ENT_QUOTES, 'UTF-8'); ?>`</code>
                     </span>
                 </label>
                 <textarea id="blc-content"
@@ -131,6 +128,7 @@
                     id="blc-altcha"
                     challengeurl="<?php echo htmlspecialchars($pageUrl, ENT_QUOTES, 'UTF-8'); ?>?blc_altcha=challenge&page_key=<?php echo urlencode($pageKey); ?>"
                     hidefooter
+                    strings="<?php echo htmlspecialchars($plugin->altchaStringsJson(), ENT_QUOTES, 'UTF-8'); ?>"
                 ></altcha-widget>
             </div>
 

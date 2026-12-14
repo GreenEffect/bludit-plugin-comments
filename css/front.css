@@ -20,7 +20,12 @@
 }
 
 .blc-front {
-    margin-top:    3rem;
+    box-sizing:    border-box;
+    width:         auto;
+    max-width:     100%;
+    /* Parent en flex (ex. typerite) : le bloc occupe sa propre ligne. Ignore ailleurs. */
+    flex:          1 1 100%;
+    margin:        3rem 0 0;
     padding-top:   2.5rem;
     border-top:    2px solid var(--blc-border);
     font-family:   inherit;
@@ -276,6 +281,10 @@
 .blc-btn-submit:hover  { background: var(--blc-accent-dark); }
 .blc-btn-submit:active { transform: scale(.98); }
 
-#comments {
-    width: 100%;
+/* Rendu via siteBodyEnd (theme sans hook pageEnd) : bloc hors du conteneur du theme. */
+.blc-front--standalone {
+    max-width:     800px;
+    margin:        3rem auto;
+    padding-left:  1rem;
+    padding-right: 1rem;
 }

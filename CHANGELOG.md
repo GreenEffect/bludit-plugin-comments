@@ -1,171 +1,131 @@
 # Changelog
 
-## 🇫🇷 Français
+**English** | [Français](CHANGELOG.fr.md)
 
-Toutes les evolutions notables de ce plugin sont documentees ici.
+All notable changes to this plugin are documented in this file.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/).
 
----
+## [Unreleased]
 
-## 1.3.1 - 2026-04-28
+### Added
 
-### Corrections
+- Setting "Comments enabled by default": new pages, and pages whose comments were never switched on or off, follow it. Static pages are not affected. Off by default, so existing sites keep their current behavior.
+- German translation, based on the one contributed by Toby Sutor (#11) and completed with the strings added since.
 
-* Renforce la securite des actions admin AJAX avec validation CSRF (moderer/supprimer, toggle par page, test SMTP).
-* Securise la redirection front apres soumission de commentaire pour prevenir les open redirects via `page_url`.
-* Aligne la lecture des reglages runtime dans le traitement front (`minCommentLength`, `maxCommentLength`, `requireApproval`) pour eviter les incoherences pendant `init()`.
-* Finalise l'i18n des vues en supprimant les chaines FR en dur (badge publie, separateur de date, info-bulle Markdown).
+### Changed
 
-### Documentation
+- The plugin description in `metadata.json` is now in English.
 
-* Met a jour le template de release pour refleter les changements.
+## [1.4.1] - 2026-12-14
 
----
+### Security
 
-## 1.3.0 - 2026-04-28
+- Plugin settings are only synchronized when the settings form is saved, after Bludit's role and CSRF checks.
+- Admin actions (moderation, per-page toggle, SMTP test) check the user's role.
+- ALTCHA challenges expire after 20 minutes and can only be used once (replay protection).
+- JSON data files are locked and written atomically, so that simultaneous requests cannot corrupt them.
 
-### Nouvelles fonctionnalites
+### Added
 
-* Selection d'algorithmes ALTCHA dans les parametres (SHA-256, SHA-384, SHA-512).
-* Ordre d'affichage des commentaires configurable (ascendant/descendant).
-* Notifications email pour les reponses aux commentaires (necessite SMTP configure).
-* Badge unread sur le lien commentaires du menu principal indiquant le nombre de commentaires en attente.
-* Alerte optionnelle dans les parametres pour signaler la disponibilite d'une mise a jour.
+- Email notification to the administrator for every new comment, pending or published, with a link to the moderation page.
+- Unsubscribe link in notification emails (signed link and confirmation page), plus `List-Unsubscribe` and one-click unsubscribe headers.
+- Configurable date format for comments on the site (PHP `date()` syntax, translated month and day names).
+- Setting for the number of items per page in the Moderation and Pages tabs.
+- Page search in the Moderation and Pages tabs (title or URL, ignoring case and accents).
+- Enable or disable comments on all filtered pages at once.
+- Failed notification emails are written to the PHP error log, without the recipient address.
 
-### Corrections
+### Changed
 
-* Corrige les chemins CSS/JS hardcodes en utilisant `$this->directoryName()` pour fiabiliser l'installation sur toutes les configurations Bludit.
-* Corrige la traduction des parametres pour la longueur min/max des caracteres.
-* Corrige le texte : le bouton de sauvegarde est au haut de la page, non au bas.
+- The per-page comments toggle in the page editor is now a Bludit custom field (*Custom* tab), instead of a panel added with JavaScript that could conflict with other plugins.
+- Pages in the Moderation tab are sorted by pending comments, then by publication date.
+- Comment block CSS works better with themes (`width: auto`, adjusted margins). When the block is added through `siteBodyEnd`, its width is limited and it is centered.
+- The SMTP connection test uses the same code as real sending.
+- The sender email setting explains that most providers require the SMTP account address.
+- Admin JavaScript strings, the sidebar badge, the Markdown hints of the comment form and the ALTCHA widget are now translated.
 
----
+### Fixed
 
-## 1.2.1 - 2026-04-17
+- Subscribers are now notified of new comments when moderation is disabled (previously only when a comment was approved).
+- Notification excerpts no longer cut multi-byte characters, and authors are no longer notified of their own comment.
+- SMTP username and password containing special characters were HTML-escaped by Bludit on save.
+- Settings could differ between the administration, the site and the runtime copy.
+- Page titles with non-ASCII characters were shown with `_` in the Moderation tab and in notification emails.
+- Autosaved pages are excluded by type instead of by title, which depended on the Bludit language.
+- Czech translation (missing accents, typo in the ALTCHA description).
 
-### Corrections
+### Upgrade notes
 
-* Corrige la persistance runtime des reglages admin pour appliquer correctement `rateLimitSeconds` et `commentsPerPage`.
-* Corrige un cas de fatal error sur des hebergements sans extension `mbstring` (fallbacks de compatibilite).
-* Corrige la detection de locale Bludit avec fallbacks robustes pour appliquer correctement FR/EN.
-* Corrige l'onglet moderation pour n'afficher que les pages ou les commentaires sont actives.
+- No migration is needed. New settings use their default values.
+- The per-page toggle is now in the page editor's *Custom* tab. The existing per-page settings are kept.
 
-### Ameliorations
+## [1.3.1] - 2026-04-28
 
-* Ajoute une couche i18n complete (anglais par defaut, surcharge francaise selon la langue du site).
-* Localise les messages front/admin, y compris les retours JS (etats, erreurs, sauvegarde).
+### Security
 
----
+- Admin AJAX actions (moderate, delete, per-page toggle, SMTP test) are protected by a CSRF token.
+- The redirection after a comment is submitted is checked, to prevent open redirects through `page_url`.
 
-## 1.2.0 - 2026-04-17
+### Fixed
 
-### Documentation et publication
-
-* Ajoute un `README.md` bilingue FR/EN.
-* Ajoute des badges de version, compatibilite Bludit et licence.
-* Ajoute `SECURITY.md` et `CONTRIBUTING.md`.
-* Met a jour les informations mainteneur (auteur, email, site).
-
----
-
-## 1.1.0 - 2026-04-17
-
-### Corrections
-
-* Corrige les soumissions involontaires du formulaire d'administration (toast "modifications sauvegardees" lors du changement d'onglet).
-* Corrige le rate limiting pour respecter la valeur de `rateLimitSeconds`.
-* Ajoute le comportement `0 = limitation desactivee` pour le delai entre commentaires.
-
-### Nouvelles fonctionnalites
-
-* Implemente le parametre `commentsPerPage` dans la pagination des commentaires front.
-
-### Publication
-
-* Ajoute `README.md`.
-* Ajoute `LICENSE` en CC BY-SA 4.0.
-* Met a jour les metadonnees (`version`, `releaseDate`, `license`).
-
----
-
-## 🇬🇧 English
-
-All notable changes to this plugin are documented here.
-
----
-
-## 1.3.1 - 2026-04-28
-
-### Fixes
-
-* Strengthens security of admin AJAX actions with CSRF validation (moderate/delete, per-page toggle, SMTP test).
-* Secures front-end redirection after comment submission to prevent open redirects via `page_url`.
-* Aligns runtime settings handling in front-end processing (`minCommentLength`, `maxCommentLength`, `requireApproval`) to prevent inconsistencies during `init()`.
-* Finalizes view i18n by removing hardcoded French strings (published badge, date separator, Markdown tooltip).
-
-### Documentation
-
-* Updates the release template to reflect changes from the DEV branch.
-
----
+- Runtime settings (`minCommentLength`, `maxCommentLength`, `requireApproval`) are read consistently during `init()`.
+- Remaining hardcoded French strings in the views are translated (published badge, date separator, Markdown tooltip).
 
 ## 1.3.0 - 2026-04-28
 
-### Features
+### Added
 
-* ALTCHA algorithm selection in settings (SHA-256, SHA-384, SHA-512).
-* Configurable comment display order (ascending/descending).
-* Email notifications for comment replies (requires configured SMTP).
-* Unread badge on the main menu comment link showing pending comments count.
-* Optional alert in settings to notify about available updates.
+- ALTCHA algorithm selection in the settings (SHA-256, SHA-384, SHA-512).
+- Configurable comment display order (ascending or descending).
+- Email notifications for replies to comments (requires SMTP).
+- Pending comments badge on the comments link of the admin sidebar.
+- Optional notice in the settings when an update is available.
+- Czech translation.
 
-### Fixes
+### Changed
 
-* Fixes hardcoded CSS/JS paths using `$this->directoryName()` for better compatibility across Bludit setups.
-* Fixes translation of settings for min/max character length.
-* Fixes text: the save button is at the top of the page, not the bottom.
+- The ALTCHA HMAC key is stored in the plugin settings instead of a file that could be reached by URL.
 
----
+### Fixed
 
-## 1.2.1 - 2026-04-17
+- CSS and JS paths use `$this->directoryName()`, so the plugin works whatever its folder name.
+- Translation of the minimum and maximum length settings.
+- The settings hint now says that the save button is at the top of the page.
 
-### Fixes
+## [1.2.1] - 2026-04-17
 
-* Fixes runtime persistence of admin settings to properly apply `rateLimitSeconds` and `commentsPerPage`.
-* Fixes a fatal error on hosts without the `mbstring` extension (compatibility fallbacks).
-* Fixes Bludit locale detection with robust fallbacks to properly apply FR/EN.
-* Fixes moderation tab to only display pages where comments are enabled.
+### Added
 
-### Improvements
+- Translation layer: English by default, French when the site language is French.
+- Front-end and admin messages are translated, including JavaScript feedback.
 
-* Adds full i18n layer (English by default, French override based on site language).
-* Localizes front/admin messages, including JS feedback (states, errors, save).
+### Fixed
 
----
+- `rateLimitSeconds` and `commentsPerPage` settings were not applied at runtime.
+- Fatal error on hosts without the `mbstring` extension.
+- Detection of the Bludit language.
+- The Moderation tab only lists pages where comments are enabled.
 
 ## 1.2.0 - 2026-04-17
 
-### Documentation & Release
+### Added
 
-* Adds a bilingual FR/EN `README.md`.
-* Adds version, Bludit compatibility, and license badges.
-* Adds `SECURITY.md` and `CONTRIBUTING.md`.
-* Updates maintainer information (author, email, website).
-
----
+- Bilingual README, version badges, `SECURITY.md` and `CONTRIBUTING.md`.
+- Maintainer information.
 
 ## 1.1.0 - 2026-04-17
 
-### Fixes
+### Added
 
-* Fixes unintended admin form submissions (toast "changes saved" when switching tabs).
-* Fixes rate limiting to respect the `rateLimitSeconds` value.
-* Adds behavior `0 = disabled limit` for delay between comments.
+- `commentsPerPage` setting for the pagination of comments on the site.
+- `README.md` and CC BY-SA 4.0 `LICENSE`.
 
-### Features
+### Fixed
 
-* Implements `commentsPerPage` setting in front-end comment pagination.
+- The admin form was submitted when switching tabs.
+- Rate limiting did not use the `rateLimitSeconds` value. `0` now disables it.
 
-### Release
-
-* Adds `README.md`.
-* Adds `LICENSE` under CC BY-SA 4.0.
-* Updates metadata (`version`, `releaseDate`, `license`).
+[Unreleased]: https://github.com/GreenEffect/bludit-plugin-comments/compare/v1.4.1...dev
+[1.4.1]: https://github.com/GreenEffect/bludit-plugin-comments/compare/v1.3.1...v1.4.1
+[1.3.1]: https://github.com/GreenEffect/bludit-plugin-comments/compare/v1.2.1...v1.3.1
+[1.2.1]: https://github.com/GreenEffect/bludit-plugin-comments/releases/tag/v1.2.1
