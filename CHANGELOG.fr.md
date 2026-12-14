@@ -7,6 +7,10 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) 
 
 ## [Non publié]
 
+### Ajouté
+
+- Réglage « Commentaires activés par défaut » : les nouvelles pages, et les pages dont les commentaires n'ont jamais été activés ni désactivés, le suivent. Les pages statiques ne sont pas concernées. Désactivé par défaut : les sites existants gardent leur comportement actuel.
+
 ### Modifié
 
 - La description du plugin dans `metadata.json` est désormais en anglais.

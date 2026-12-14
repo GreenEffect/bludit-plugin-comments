@@ -305,7 +305,7 @@ class pluginComments extends Plugin {
 
     private function syncRuntimeSettingsFromAdminPost(): void
     {
-        $settingsKeys = ['requireApproval', 'commentsPerPage', 'minCommentLength', 'maxCommentLength', 'rateLimitSeconds', 'commentOrder', 'altchaAlgorithm', 'adminPerPage', 'dateFormat'];
+        $settingsKeys = ['requireApproval', 'defaultEnabled', 'commentsPerPage', 'minCommentLength', 'maxCommentLength', 'rateLimitSeconds', 'commentOrder', 'altchaAlgorithm', 'adminPerPage', 'dateFormat'];
         $hasSettingsPost = false;
         foreach ($settingsKeys as $k) {
             if (array_key_exists($k, $_POST)) {
@@ -323,6 +323,7 @@ class pluginComments extends Plugin {
 
             // Checkbox non soumis => valeur false explicite
             $current['requireApproval']  = !empty($_POST['requireApproval']) ? 1 : 0;
+            $current['defaultEnabled']   = !empty($_POST['defaultEnabled']) ? 1 : 0;
             $current['commentsPerPage']  = max(1, (int) ($_POST['commentsPerPage'] ?? 10));
             $current['minCommentLength'] = max(1, (int) ($_POST['minCommentLength'] ?? 10));
             // Un maximum inferieur au minimum rendrait tout commentaire impossible.
@@ -403,6 +404,7 @@ class pluginComments extends Plugin {
 
         $this->dbFields = [
             'requireApproval'  => 1,
+            'defaultEnabled'   => 0,
             'commentsPerPage'  => 10,
             'minCommentLength' => 10,
             'maxCommentLength' => 1000,
@@ -662,9 +664,40 @@ class pluginComments extends Plugin {
 
     public function isCommentsEnabled(string $pageKey): bool
     {
-        $pageKey = $this->cleanKey($pageKey);
+        $storageKey = $this->cleanKey($pageKey);
         $s = $this->loadPageSettings();
-        return isset($s[$pageKey]['enabled']) ? (bool) $s[$pageKey]['enabled'] : false;
+        if (isset($s[$storageKey]['enabled'])) {
+            return (bool) $s[$storageKey]['enabled'];
+        }
+        return $this->defaultCommentsEnabled() && !$this->isStaticPage($pageKey);
+    }
+
+    /**
+     * Etat des pages sans reglage propre (nouvelles pages ou jamais basculees).
+     * Les pages statiques n'en heritent pas (absentes de l'onglet Pages) :
+     * elles s'activent une par une depuis l'editeur.
+     */
+    public function defaultCommentsEnabled(): bool
+    {
+        return $this->getBoolSetting('defaultEnabled', false);
+    }
+
+    /** Cle Bludit ou cle de stockage nettoyee. */
+    private function isStaticPage(string $pageKey): bool
+    {
+        global $pages;
+        if (!isset($pages) || !is_object($pages) || !isset($pages->db) || !is_array($pages->db)) {
+            return false;
+        }
+        if (isset($pages->db[$pageKey])) {
+            return (string) ($pages->db[$pageKey]['type'] ?? '') === 'static';
+        }
+        foreach ($pages->db as $key => $data) {
+            if ((string) ($data['type'] ?? '') === 'static' && $this->cleanKey((string) $key) === $pageKey) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -2119,6 +2152,7 @@ class pluginComments extends Plugin {
         $base     = $this->commentsBasePath();
         $settings = $this->loadPageSettings();
         $allPages = $this->getBluditPages();
+        $default  = $this->defaultCommentsEnabled();
 
         if (is_dir($base)) {
             foreach (scandir($base) as $entry) {
@@ -2137,7 +2171,7 @@ class pluginComments extends Plugin {
                     'date'       => (string) ($bluditPage['date'] ?? ''),
                     'pending'  => $this->loadComments($entry, 'pending'),
                     'approved' => $this->loadComments($entry, 'approved'),
-                    'enabled'  => isset($settings[$entry]['enabled']) ? (bool) $settings[$entry]['enabled'] : false,
+                    'enabled'  => isset($settings[$entry]['enabled']) ? (bool) $settings[$entry]['enabled'] : ($default && $bluditPage !== null),
                 ];
             }
         }
@@ -2153,7 +2187,7 @@ class pluginComments extends Plugin {
                     'date'       => (string) ($bluditPage['date'] ?? ''),
                     'pending'  => [],
                     'approved' => [],
-                    'enabled'  => (bool) ($cfg['enabled'] ?? false),
+                    'enabled'  => isset($cfg['enabled']) ? (bool) $cfg['enabled'] : ($default && $bluditPage !== null),
                 ];
             }
         }
@@ -2302,13 +2336,20 @@ class pluginComments extends Plugin {
     /**
      * Editeur de page : la case du custom field reflete page-settings.json
      * (source de verite, aussi modifiable depuis l'onglet Pages du plugin).
+     * Nouvelle page : la case suit le reglage "active par defaut".
      * Modification en memoire uniquement, avant le rendu de la vue.
      */
     public function adminBodyBegin(): string
     {
         global $layout, $page;
 
-        if ((string) ($layout['slug'] ?? '') !== 'edit-content' || !isset($page) || !is_object($page)
+        $slug = (string) ($layout['slug'] ?? '');
+        if ($slug === 'new-content') {
+            $this->checkCommentsFieldForNewPage();
+            return '';
+        }
+
+        if ($slug !== 'edit-content' || !isset($page) || !is_object($page)
             || !method_exists($page, 'getValue') || !method_exists($page, 'setField')) {
             return '';
         }
@@ -2321,6 +2362,28 @@ class pluginComments extends Plugin {
         $page->setField('custom', $custom);
 
         return '';
+    }
+
+    /**
+     * Bludit coche une case bool de nouvelle page si sa definition porte "checked" :
+     * ajout en memoire seulement (jamais enregistre dans les reglages du site).
+     */
+    private function checkCommentsFieldForNewPage(): void
+    {
+        global $site;
+        if (!$this->defaultCommentsEnabled() || !isset($site) || !is_object($site)
+            || !method_exists($site, 'customFields') || !property_exists($site, 'db') || !is_array($site->db)) {
+            return;
+        }
+        $fields = $site->customFields();
+        if (!is_array($fields) || !isset($fields[self::CUSTOM_FIELD]) || !is_array($fields[self::CUSTOM_FIELD])) {
+            return;
+        }
+        $fields[self::CUSTOM_FIELD]['checked'] = true;
+        $json = json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if (is_string($json)) {
+            $site->db['customFields'] = class_exists('Sanitize') ? Sanitize::html($json) : $json;
+        }
     }
 
     public function afterPageCreate($key = null)
@@ -2449,6 +2512,7 @@ class pluginComments extends Plugin {
         // Récupération des valeurs de config
         // Memes sources que le traitement front (runtime puis dbFields).
         $requireApproval  = $this->getBoolSetting('requireApproval', true);
+        $defaultEnabled   = $this->defaultCommentsEnabled();
         $commentsPerPage  = max(1, $this->getIntSetting('commentsPerPage', 10));
         $minCommentLength = max(1, $this->getIntSetting('minCommentLength', 10));
         $maxCommentLength = max(1, $this->getIntSetting('maxCommentLength', 1000));

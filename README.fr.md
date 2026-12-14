@@ -61,6 +61,7 @@ Le bloc de commentaires est ajouté en fin de page par le hook `pageEnd`. Si vot
 | Réglage | Défaut | Description |
 |---|---|---|
 | Modération avant publication | Activé | Les nouveaux commentaires restent masqués tant que vous ne les publiez pas. |
+| Commentaires activés par défaut | Désactivé | État des nouvelles pages et des pages dont les commentaires n'ont jamais été activés ni désactivés. Les pages statiques ne sont pas concernées. |
 | Longueur minimale / maximale du commentaire | 10 / 1000 | Nombre de caractères autorisés. |
 | Délai entre deux commentaires (secondes) | 300 | Temps de blocage par adresse IP. `0` le désactive. |
 | Commentaires affichés par page | 10 | Pagination sur le site. |

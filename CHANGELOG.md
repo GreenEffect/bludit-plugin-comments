@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Setting "Comments enabled by default": new pages, and pages whose comments were never switched on or off, follow it. Static pages are not affected. Off by default, so existing sites keep their current behavior.
+
 ### Changed
 
 - The plugin description in `metadata.json` is now in English.

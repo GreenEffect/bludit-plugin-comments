@@ -61,6 +61,7 @@ The comment block is added at the end of the page through the `pageEnd` hook. If
 | Setting | Default | Description |
 |---|---|---|
 | Moderation before publishing | On | New comments are hidden until you publish them. |
+| Comments enabled by default | Off | State of new pages and of pages whose comments were never switched on or off. Static pages are not affected. |
 | Minimum / maximum comment length | 10 / 1000 | Number of characters allowed. |
 | Delay between two comments (seconds) | 300 | Cooldown per IP address. `0` disables it. |
 | Comments displayed per page | 10 | Pagination on the site. |
